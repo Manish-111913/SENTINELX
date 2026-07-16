@@ -1,0 +1,185 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+
+:root {
+  /* Default: Daylight Operator (Professional Cybersecurity Light Theme) */
+  --console-bg: #f8fafc;
+  --console-panel: #ffffff;
+  --console-header-bg: #f1f5f9;
+  --console-text: #0f172a;
+  --console-muted: #64748b;
+  --console-positive: #10b981;
+  --console-warning: #f59e0b;
+  --console-critical: #ef4444;
+  --console-accent: #0ea5e9; /* High-contrast Cybersecurity Blue-Hat Blue */
+  --console-border: #e2e8f0;
+  --console-border-heavy: #cbd5e1;
+  --console-code-bg: #f1f5f9;
+  --console-input-bg: #f8fafc;
+  --console-accent-dim: #e0f2fe;
+}
+
+html.dark {
+  /* Midnight Cyber (Professional Cybersecurity Dark Theme) */
+  --console-bg: #070a13;
+  --console-panel: #0e1524;
+  --console-header-bg: #121a25;
+  --console-text: #e2e8f0;
+  --console-muted: #708090;
+  --console-positive: #00f076; /* Vibrant toxic cyber secure green */
+  --console-warning: #ffb700; /* Vibrant amber drift alert */
+  --console-critical: #ff3b30; /* High threat alarm red */
+  --console-accent: #00f0ff; /* Electric neon cyber-cyan */
+  --console-border: #1b2a47;
+  --console-border-heavy: #2e436e;
+  --console-code-bg: #05070c;
+  --console-input-bg: #0c121e;
+  --console-accent-dim: #162744;
+}
+
+@theme {
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+
+  /* Console Specific Colors mapped to dynamic CSS variables */
+  --color-console-bg: var(--console-bg);
+  --color-console-panel: var(--console-panel);
+  --color-console-header-bg: var(--console-header-bg);
+  --color-console-text: var(--console-text);
+  --color-console-muted: var(--console-muted);
+  --color-console-border: var(--console-border);
+  --color-console-border-heavy: var(--console-border-heavy);
+  --color-console-positive: var(--console-positive);
+  --color-console-warning: var(--console-warning);
+  --color-console-critical: var(--console-critical);
+  --color-console-accent: var(--console-accent);
+  --color-console-accent-dim: var(--console-accent-dim);
+  --color-console-code-bg: var(--console-code-bg);
+  --color-console-input-bg: var(--console-input-bg);
+}
+
+/* Custom styles for accessible visible focus indicators and scrollbars */
+*:focus-visible {
+  outline: 2px solid var(--console-accent);
+  outline-offset: 2px;
+}
+
+/* Custom scrollbars appropriate for a compact console */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--console-bg);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--console-border);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--console-border-heavy);
+}
+
+/* Fallback layer to override hardcoded legacy dark borders and custom backgrounds in light theme */
+html:not(.dark) {
+  /* BACKGROUND OVERRIDES */
+  [class*="bg-[#121a25]"],
+  [class*="bg-[#131b26]"],
+  [class*="bg-[#0F1620]"],
+  [class*="bg-[#0b1016]"],
+  [class*="bg-[#0c121b]"],
+  [class*="bg-[#0c121e]"],
+  [class*="bg-[#182230]"],
+  [class*="bg-[#111827]"],
+  [class*="bg-[#1e293b]"],
+  [class*="bg-[#0a0f15]"],
+  [class*="bg-[#070b0f]"],
+  [class*="bg-[#0e1524]"],
+  [class*="bg-[#161f2c]"] {
+    background-color: var(--console-panel) !important;
+  }
+  
+  /* Deep/dark backgrounds override to use slightly darker container gray */
+  [class*="bg-[#0F1620]"],
+  [class*="bg-[#0b1016]"],
+  [class*="bg-[#0c121b]"],
+  [class*="bg-[#070b0f]"] {
+    background-color: var(--console-bg) !important;
+  }
+
+  /* Custom overrides for active container components */
+  [class*="bg-[#162744]"],
+  [class*="bg-[#1f2d3f]"],
+  [class*="bg-[#1a2534]"] {
+    background-color: var(--console-accent-dim) !important;
+    color: var(--console-text) !important;
+  }
+
+  /* Table row hover and generic hover overrides */
+  [class*="hover:bg-[#1a2534]/50"]:hover,
+  [class*="hover:bg-[#1a2534]/40"]:hover,
+  [class*="hover:bg-[#1a2534]"]:hover,
+  [class*="hover:bg-[#1f2d3f]"]:hover {
+    background-color: var(--console-border) !important;
+  }
+
+  /* TEXT COLOR OVERRIDES */
+  /* This ensures the hardcoded dark text light colors look great in light mode */
+  [class*="text-[#E6EDF3]"],
+  [class*="text-slate-300"],
+  [class*="text-gray-300"] {
+    color: var(--console-text) !important;
+  }
+
+  /* Threat level / Alert class specifics to be high-contrast and readable */
+  [class*="text-[#4C8DFF]"] {
+    color: #2563eb !important; /* Premium corporate security blue */
+  }
+  [class*="text-[#a78bfa]"] {
+    color: #6d28d9 !important; /* Premium threat violet */
+  }
+  [class*="text-[#3FB950]"] {
+    color: #15803d !important; /* Deep secure green */
+  }
+  [class*="text-[#D29922]"] {
+    color: #b45309 !important; /* Deep warm amber */
+  }
+  [class*="text-[#F85149]"] {
+    color: #b91c1c !important; /* Crimson danger */
+  }
+
+  /* Ensure headings and numbers are dark charcoal */
+  h1, h2, h3, h4, h5, h6, 
+  .text-2xl, .text-xl, .text-3xl, .text-lg,
+  [class*="text-2xl"], [class*="text-xl"] {
+    color: var(--console-text) !important;
+  }
+
+  /* BORDER OVERRIDES */
+  [class*="border-[#253346]"],
+  [class*="border-[#1f2b3b]"],
+  [class*="border-[#212e3e]"],
+  [class*="border-[#1b2a47]"] {
+    border-color: var(--console-border) !important;
+  }
+
+  /* Border utilities */
+  .border, .border-r, .border-l, .border-t, .border-b,
+  .border-console-border {
+    border-color: var(--console-border) !important;
+  }
+
+  /* Dividers overrides */
+  [class*="divide-[#1f2b3b]"] > * + *,
+  [class*="divide-[#253346]"] > * + * {
+    border-color: var(--console-border) !important;
+  }
+
+  /* Map overlay/grid styling */
+  .absolute.inset-0.bg-\[radial-gradient\(\#1e2b3c_1px\,transparent_1px\)\] {
+    background-image: radial-gradient(#cbd5e1 1px, transparent 1px) !important;
+    opacity: 0.25 !important;
+  }
+}
+
