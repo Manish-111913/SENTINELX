@@ -1,0 +1,26 @@
+[
+  {
+    "technique_id": "T1498",
+    "name": "Network Denial of Service",
+    "tactic": "Impact",
+    "severity": 0.8,
+    "description": "Adversaries perform Network Denial of Service (DoS) attacks to degrade or block the availability of targeted resources to users, typically by exhausting network bandwidth or connection-handling capacity. Covers flood patterns such as DoS-Hulk, GoldenEye, and slowloris.",
+    "mitigation": "Deploy rate limiting, SYN cookies, and upstream traffic filtering; scale connection-handling capacity; use a DDoS protection service for internet-facing assets."
+  },
+  {
+    "technique_id": "T1110",
+    "name": "Brute Force",
+    "tactic": "Credential Access",
+    "severity": 0.7,
+    "description": "Adversaries use brute force techniques to guess valid credentials against services such as FTP or SSH, attempting many username/password combinations until one succeeds. Covers FTP-Patator and SSH-Patator activity.",
+    "mitigation": "Enforce account lockout / rate limiting on authentication endpoints, require MFA, and monitor for repeated failed login attempts from a single source."
+  },
+  {
+    "technique_id": "T1046",
+    "name": "Network Service Discovery",
+    "tactic": "Discovery",
+    "severity": 0.5,
+    "description": "Adversaries scan a network to gather information about running services, open ports, and reachable hosts, typically as reconnaissance ahead of exploitation. Covers PortScan activity.",
+    "mitigation": "Restrict unnecessary exposed services, use network segmentation, and alert on anomalous scanning patterns (many ports/hosts touched in a short window)."
+  }
+]

@@ -44,16 +44,20 @@ export function StatusTag({ status }: StatusTagProps) {
   
   switch (status) {
     case "open":
+    case "new":
     case "pending":
+    case "suggested":
       styles = "bg-violet-50 dark:bg-violet-950/30 border-violet-200 dark:border-violet-900/50 text-violet-700 dark:text-violet-400";
       break;
     case "reviewed":
     case "contained":
+    case "ack":
       styles = "bg-sky-50 dark:bg-sky-950/30 border-sky-200 dark:border-sky-900/50 text-sky-700 dark:text-sky-400";
       break;
     case "resolved":
     case "applied":
     case "approved":
+    case "closed":
       styles = "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/50 text-emerald-700 dark:text-console-positive";
       break;
     case "rejected":
@@ -112,7 +116,8 @@ interface EfmBadgeProps {
   threshold?: number; // e.g. 0.80
 }
 
-export function EfmBadge({ score, threshold = 0.80 }: EfmBadgeProps) {
+// Default matches BACKEND/app/config.py's EFM_THRESHOLD (τ) default.
+export function EfmBadge({ score, threshold = 0.6 }: EfmBadgeProps) {
   const isBelowThreshold = score < threshold;
   const scorePercent = Math.round(score * 100);
 

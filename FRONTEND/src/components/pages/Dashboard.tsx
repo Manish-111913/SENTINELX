@@ -4,44 +4,59 @@
  */
 
 import React, { useEffect, useState } from "react";
-import { api, Alert, Incident, Action } from "../../api";
-import { 
-  AlertTriangle, 
-  ShieldCheck, 
-  Activity, 
-  Radio, 
-  ArrowUpRight, 
-  ArrowRight, 
-  Shield, 
-  Terminal, 
-  Clock, 
-  Zap, 
-  Play 
+import { api, Alert, Incident, Action, WSEvent, E3Metrics, severityBand } from "../../api";
+import {
+  AlertTriangle,
+  ShieldCheck,
+  Activity,
+  Radio,
+  ArrowUpRight,
+  ArrowRight,
+  Shield,
+  Terminal,
+  Clock,
+  Zap,
+  Play
 } from "lucide-react";
-import { SeverityTag, StatusTag, TechniqueChip } from "../Tags";
-import { EmptyState } from "../FeedbackStates";
+import { SeverityTag, StatusTag } from "../Tags";
+import { ErrorState } from "../FeedbackStates";
 
 interface DashboardProps {
   onNavigate: (page: string, params?: any) => void;
+  streamEvent: WSEvent | null;
+  wsStatus: "connecting" | "connected" | "disconnected";
 }
 
-export function Dashboard({ onNavigate }: DashboardProps) {
+interface LiveEntry {
+  id: string;
+  ts: string;
+  event: WSEvent;
+}
+
+export function Dashboard({ onNavigate, streamEvent, wsStatus }: DashboardProps) {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [incidents, setIncidents] = useState<Incident[]>([]);
-  const [actions, setActions] = useState<Action[]>([]);
-  const [liveEvents, setLiveEvents] = useState<any[]>([]);
+  const [pendingActions, setPendingActions] = useState<Action[]>([]);
+  const [e3, setE3] = useState<E3Metrics | null>(null);
+  const [liveEvents, setLiveEvents] = useState<LiveEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const loadData = async () => {
     try {
-      const alt = await api.getAlerts();
-      const inc = await api.getIncidents();
-      const act = await api.getPendingActions(); // Wired to getPendingActions()
-      setAlerts(alt);
+      const [alertsPage, inc, actionsPage, e3Metrics] = await Promise.all([
+        api.getAlerts({ limit: 50 }),
+        api.getIncidents(),
+        api.getActions({ status: "pending", limit: 100 }),
+        api.getE3Metrics().catch(() => null), // E3 has no data until narration has run — not fatal.
+      ]);
+      setAlerts(alertsPage.items);
       setIncidents(inc);
-      setActions(act);
-    } catch (e) {
-      console.error(e);
+      setPendingActions(actionsPage.items);
+      setE3(e3Metrics);
+      setError(null);
+    } catch (e: any) {
+      setError(e.message || "Couldn't load dashboard data.");
     } finally {
       setLoading(false);
     }
@@ -49,62 +64,36 @@ export function Dashboard({ onNavigate }: DashboardProps) {
 
   useEffect(() => {
     loadData();
-    // Refresh stats periodically to reflect background simulation progression
-    const interval = setInterval(loadData, 3000);
+    const interval = setInterval(loadData, 10000);
     return () => clearInterval(interval);
   }, []);
 
+  // Real WS events (from App.tsx's single global subscription): log them in
+  // the live feed panel with whatever fields the event actually carries
+  // (these are lightweight notification payloads, not full objects — see
+  // app/services/events.py — so lists are refreshed from the real API
+  // rather than reconstructed from a partial push payload).
   useEffect(() => {
-    // Subscribe to real-time engine stream over WebSocket (with local mock fallback if offline)
-    const unsubscribe = api.getStream((event) => {
-      setLiveEvents((prev) => [
-        {
-          id: `${Date.now()}-${Math.random()}`,
-          timestamp: new Date().toISOString(),
-          type: event.type,
-          data: event.data
-        },
-        ...prev
-      ].slice(0, 30)); // Keep last 30 stream events
-      
-      // Real-time update: automatically inject the alert/action to lists if not present
-      if (event.type === "alert") {
-        setAlerts((prev) => {
-          if (prev.some(a => a.id === event.data.id)) return prev;
-          return [event.data, ...prev];
-        });
-      } else if (event.type === "action") {
-        setActions((prev) => {
-          if (prev.some(a => a.id === event.data.id)) return prev;
-          return [event.data, ...prev];
-        });
-      }
-    });
+    if (!streamEvent) return;
+    setLiveEvents((prev) =>
+      [{ id: `${Date.now()}-${Math.random()}`, ts: new Date().toISOString(), event: streamEvent }, ...prev].slice(
+        0,
+        30
+      )
+    );
+    loadData();
+  }, [streamEvent]);
 
-    return () => {
-      unsubscribe();
-    };
-  }, []);
+  const openIncidentsCount = incidents.filter((i) => i.status === "open").length;
+  const pendingApprovalsCount = pendingActions.length;
+  const flaggedExplanationsCount =
+    e3 && e3.count && e3.flagged_rate !== null ? Math.round(e3.flagged_rate * e3.count) : 0;
 
-  // Compute metrics
-  const last24hAlerts = alerts.filter(a => {
-    const d = new Date(a.timestamp);
-    if (isNaN(d.getTime())) return true;
-    return (Date.now() - d.getTime()) < 24 * 60 * 60 * 1000;
-  });
-  const alertsLast24hCount = last24hAlerts.length || alerts.length; // Fallback to all alerts if empty (due to seed dates)
-
-  const openIncidentsCount = incidents.filter(i => i.status === "open").length;
-  const pendingApprovalsCount = actions.filter(a => a.status === "pending").length;
-  const flaggedExplanationsCount = alerts.filter(a => a.efm < 0.80).length;
-
-  // Severity Distribution counts
-  const severityCounts = {
-    critical: alerts.filter(a => a.severity === "critical").length,
-    high: alerts.filter(a => a.severity === "high").length,
-    medium: alerts.filter(a => a.severity === "medium").length,
-    low: alerts.filter(a => a.severity === "low").length
-  };
+  const severityCounts = { critical: 0, high: 0, medium: 0, low: 0 };
+  for (const a of alerts) {
+    const band = severityBand(a.severity).toLowerCase() as "critical" | "high" | "medium" | "low";
+    severityCounts[band] += 1;
+  }
   const totalAlerts = alerts.length || 1;
 
   if (loading) {
@@ -112,7 +101,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
       <div className="p-6 space-y-6 animate-pulse animate-duration-1000" id="dashboard-loading">
         <div className="h-8 w-48 bg-console-panel rounded"></div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map(i => (
+          {[1, 2, 3, 4].map((i) => (
             <div key={i} className="h-24 bg-console-panel border border-[#253346] rounded-md"></div>
           ))}
         </div>
@@ -124,9 +113,16 @@ export function Dashboard({ onNavigate }: DashboardProps) {
     );
   }
 
+  if (error) {
+    return (
+      <div className="p-6">
+        <ErrorState title="Couldn't load dashboard" message={error} onRetry={loadData} />
+      </div>
+    );
+  }
+
   return (
     <div className="p-4 sm:p-6 space-y-6 font-sans text-console-text" id="dashboard-view">
-      
       {/* 1. Header Segment */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -134,40 +130,42 @@ export function Dashboard({ onNavigate }: DashboardProps) {
             ANALYST COMMAND DESK
           </h1>
           <p className="text-xs text-console-muted uppercase tracking-wide mt-0.5">
-            Real-time explainable defense state & mitigation authorization
+            Real-time explainable defense state &amp; mitigation authorization
           </p>
         </div>
         <div className="flex items-center gap-2">
           <span className="font-mono text-[10px] text-console-muted">SYS ENGINE FEED:</span>
-          <div className="flex items-center gap-1.5 px-2 py-1 bg-console-input-bg border border-console-border rounded text-xs font-mono text-console-positive">
-            <Radio className="w-3.5 h-3.5 animate-pulse" />
-            <span>STREAM ONLINE</span>
+          <div
+            className={`flex items-center gap-1.5 px-2 py-1 bg-console-input-bg border border-console-border rounded text-xs font-mono ${
+              wsStatus === "connected" ? "text-console-positive" : "text-console-muted"
+            }`}
+          >
+            <Radio className={`w-3.5 h-3.5 ${wsStatus === "connected" ? "animate-pulse" : ""}`} />
+            <span>{wsStatus === "connected" ? "STREAM ONLINE" : wsStatus === "connecting" ? "CONNECTING…" : "STREAM OFFLINE"}</span>
           </div>
         </div>
       </div>
 
       {/* 2. Top Metric Cards Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Alerts Card */}
-        <div 
+        <div
           onClick={() => onNavigate("Alerts")}
           className="bg-console-panel border border-console-border hover:border-console-accent rounded-md p-4 flex items-center justify-between shadow-md transition-all cursor-pointer group"
           id="stat-card-alerts"
         >
           <div className="space-y-1">
-            <span className="text-[10px] uppercase font-mono text-console-muted tracking-wider block">Alerts (last 24h)</span>
+            <span className="text-[10px] uppercase font-mono text-console-muted tracking-wider block">Alerts (recent)</span>
             <span className="text-2xl font-mono font-extrabold text-console-text group-hover:text-console-accent transition-colors">
-              {alertsLast24hCount}
+              {alerts.length}
             </span>
-            <span className="text-[10px] text-console-muted block">Out of {alerts.length} ingested</span>
+            <span className="text-[10px] text-console-muted block">Latest 50 ingested</span>
           </div>
           <div className="p-3 bg-console-bg border border-console-border text-console-accent rounded">
             <Activity className="w-5 h-5" />
           </div>
         </div>
 
-        {/* Incidents Card */}
-        <div 
+        <div
           onClick={() => onNavigate("Incidents")}
           className="bg-console-panel border border-console-border hover:border-console-critical rounded-md p-4 flex items-center justify-between shadow-md transition-all cursor-pointer group"
           id="stat-card-incidents"
@@ -184,8 +182,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
           </div>
         </div>
 
-        {/* Approvals Card */}
-        <div 
+        <div
           onClick={() => onNavigate("Actions & Approvals")}
           className="bg-console-panel border border-console-border hover:border-console-accent rounded-md p-4 flex items-center justify-between shadow-md transition-all cursor-pointer group"
           id="stat-card-actions"
@@ -202,8 +199,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
           </div>
         </div>
 
-        {/* Flagged Explanations Card */}
-        <div 
+        <div
           onClick={() => onNavigate("Explanations")}
           className="bg-console-panel border border-console-border hover:border-console-warning rounded-md p-4 flex items-center justify-between shadow-md transition-all cursor-pointer group"
           id="stat-card-explanations"
@@ -213,7 +209,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
             <span className="text-2xl font-mono font-extrabold text-console-text group-hover:text-console-warning transition-colors">
               {flaggedExplanationsCount}
             </span>
-            <span className="text-[10px] text-console-muted block">Low confidence (EFM &lt; 80%)</span>
+            <span className="text-[10px] text-console-muted block">EFM below threshold (of {e3?.count ?? 0})</span>
           </div>
           <div className="p-3 bg-console-bg border border-console-border text-console-warning rounded">
             <Shield className="w-5 h-5" />
@@ -224,12 +220,8 @@ export function Dashboard({ onNavigate }: DashboardProps) {
       {alerts.length === 0 ? (
         <div className="flex flex-col items-center justify-center p-8 bg-console-panel border border-console-border rounded-md text-center space-y-4" id="dashboard-empty">
           <AlertTriangle className="w-12 h-12 text-console-warning animate-pulse" />
-          <h3 className="font-display font-bold text-sm uppercase tracking-widest text-console-text">
-            No Alerts Detected
-          </h3>
-          <p className="text-xs max-w-md text-console-muted">
-            No alerts yet. Start a replay from Experiments to see detections.
-          </p>
+          <h3 className="font-display font-bold text-sm uppercase tracking-widest text-console-text">No Alerts Detected</h3>
+          <p className="text-xs max-w-md text-console-muted">No alerts yet. Start a replay from Experiments to see detections.</p>
           <button
             onClick={() => onNavigate("Experiments")}
             className="px-4 py-1.5 bg-console-accent-dim hover:bg-console-accent-dim/80 border border-console-accent rounded font-mono text-xs font-bold uppercase text-console-accent tracking-wider transition-colors flex items-center gap-2"
@@ -239,12 +231,8 @@ export function Dashboard({ onNavigate }: DashboardProps) {
           </button>
         </div>
       ) : (
-        /* 3. Main Data Dashboard Layout */
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          
-          {/* Recent Alerts Feed & Live WebSocket Feed (Colspan 2) */}
           <div className="lg:col-span-2 space-y-6">
-            
             {/* Attack Timeline Panel */}
             <div className="bg-console-panel border border-console-border rounded-md overflow-hidden flex flex-col shadow-md" id="attack-timeline">
               <div className="flex items-center justify-between p-4 bg-console-header-bg border-b border-console-border">
@@ -252,10 +240,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
                   <Clock className="w-4 h-4 text-console-accent" />
                   <h2 className="font-display font-semibold text-xs uppercase tracking-wider">Attack Timeline</h2>
                 </div>
-                <button 
-                  onClick={() => onNavigate("Alerts")} 
-                  className="font-mono text-[10px] text-console-accent uppercase hover:underline flex items-center gap-1"
-                >
+                <button onClick={() => onNavigate("Alerts")} className="font-mono text-[10px] text-console-accent uppercase hover:underline flex items-center gap-1">
                   <span>Full Logs</span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
                 </button>
@@ -263,34 +248,37 @@ export function Dashboard({ onNavigate }: DashboardProps) {
 
               <div className="divide-y divide-console-border overflow-y-auto max-h-[350px]">
                 {alerts.slice(0, 10).map((alert) => (
-                  <div 
+                  <div
                     key={alert.id}
                     onClick={() => onNavigate("Alerts", { alertId: alert.id })}
                     className="p-3.5 hover:bg-console-bg hover:text-console-text cursor-pointer transition-colors flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 group"
                   >
                     <div className="space-y-1.5">
                       <div className="flex items-center flex-wrap gap-2">
-                        <SeverityTag severity={alert.severity} />
+                        <SeverityTag severity={severityBand(alert.severity).toLowerCase() as any} />
                         <span className="font-display font-bold text-xs text-console-text group-hover:text-console-accent transition-colors">
-                          {alert.class}
+                          {alert.predicted_class}
                         </span>
-                        <span className="font-mono text-[9px] text-console-muted">
-                          {alert.id}
-                        </span>
+                        <span className="font-mono text-[9px] text-console-muted">{alert.id.slice(0, 8)}</span>
+                        {alert.duplicate_count > 1 && (
+                          <span className="font-mono text-[9px] text-console-warning">×{alert.duplicate_count}</span>
+                        )}
                       </div>
                       <div className="flex items-center gap-3 text-[11px] font-mono text-console-muted">
-                        <span>SRC IP: <span className="text-console-text font-bold font-mono">{alert.srcIp}</span></span>
+                        <span>
+                          SRC IP: <span className="text-console-text font-bold font-mono">{alert.src_ip}</span>
+                        </span>
                         <span>&rarr;</span>
-                        <span>DST IP: <span className="text-console-text font-mono">{alert.dstIp}</span></span>
+                        <span>
+                          DST IP: <span className="text-console-text font-mono">{alert.dst_ip}</span>
+                        </span>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-4 shrink-0 justify-between sm:justify-end">
                       <div className="text-right">
                         <span className="font-mono text-[9px] text-console-muted block">TIMESTAMP</span>
-                        <span className="font-mono text-[10px] text-console-text">
-                          {new Date(alert.timestamp).toLocaleTimeString() || alert.timestamp}
-                        </span>
+                        <span className="font-mono text-[10px] text-console-text">{new Date(alert.ts).toLocaleTimeString()}</span>
                       </div>
                       <ArrowRight className="w-4 h-4 text-console-muted opacity-0 group-hover:opacity-100 transition-opacity" />
                     </div>
@@ -307,8 +295,8 @@ export function Dashboard({ onNavigate }: DashboardProps) {
                   <h2 className="font-display font-semibold text-xs uppercase tracking-wider">Live Feed</h2>
                 </div>
                 <div className="flex items-center gap-1.5 font-mono text-[9px] text-console-muted bg-console-bg border border-console-border px-2 py-0.5 rounded">
-                  <span className="w-2 h-2 rounded-full bg-console-accent animate-ping" />
-                  <span>LISTENING WS://LOCALHOST:8000/STREAM</span>
+                  <span className={`w-2 h-2 rounded-full bg-console-accent ${wsStatus === "connected" ? "animate-ping" : ""}`} />
+                  <span>WS /STREAM {wsStatus.toUpperCase()}</span>
                 </div>
               </div>
 
@@ -319,93 +307,52 @@ export function Dashboard({ onNavigate }: DashboardProps) {
                     <span>Awaiting live stream events from SentinelX sensors...</span>
                   </div>
                 ) : (
-                  liveEvents.map((event) => (
-                    <div 
-                      key={event.id}
+                  liveEvents.map((entry) => (
+                    <div
+                      key={entry.id}
                       className="p-2 bg-console-panel border border-console-border rounded font-mono text-[11px] leading-relaxed flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                     >
                       <div className="flex items-start sm:items-center gap-2">
-                        {event.type === "alert" ? (
-                          <span className="px-1.5 py-0.5 bg-console-accent-dim text-console-accent border border-console-accent/20 rounded text-[9px] font-bold">
-                            ALERT
-                          </span>
-                        ) : (
-                          <span className="px-1.5 py-0.5 bg-console-accent-dim text-console-accent border border-console-accent/20 rounded text-[9px] font-bold">
-                            ACTION
-                          </span>
-                        )}
-                        <div className="space-y-0.5">
-                          {event.type === "alert" ? (
-                            <div>
-                              <span className="text-console-text font-bold">{event.data.class}</span>
-                              <span className="text-console-muted font-mono ml-2">SRC: {event.data.srcIp}</span>
-                            </div>
-                          ) : (
-                            <div>
-                              <span className="text-console-accent font-bold">{event.data.type}</span>
-                              <span className="text-console-muted font-mono ml-2">Target: {event.data.target}</span>
-                            </div>
-                          )}
-                        </div>
+                        <span className="px-1.5 py-0.5 bg-console-accent-dim text-console-accent border border-console-accent/20 rounded text-[9px] font-bold uppercase">
+                          {entry.event.type.replace(/_/g, " ")}
+                        </span>
+                        <span className="text-console-muted truncate max-w-[280px]">
+                          {JSON.stringify(entry.event.payload)}
+                        </span>
                       </div>
                       <div className="flex items-center gap-2 text-console-muted shrink-0 text-right">
-                        <span>CONFIDENCE: <strong className="text-console-text">{Math.round((event.data.efm || event.data.confidence || 0.8) * 100)}%</strong></span>
-                        <span>•</span>
-                        <span>{new Date(event.timestamp).toLocaleTimeString()}</span>
+                        <span>{new Date(entry.ts).toLocaleTimeString()}</span>
                       </div>
                     </div>
                   ))
                 )}
               </div>
             </div>
-
           </div>
 
-          {/* Side Panel: Severity and Threat Breakdown */}
+          {/* Side Panel */}
           <div className="space-y-6">
-            
-            {/* Severity Distribution Panel */}
             <div className="bg-console-panel border border-console-border rounded-md p-4 shadow-md space-y-4" id="severity-distribution">
               <div>
-                <h2 className="font-display font-semibold text-xs uppercase tracking-wider text-console-text">
-                  Severity Distribution
-                </h2>
+                <h2 className="font-display font-semibold text-xs uppercase tracking-wider text-console-text">Severity Distribution</h2>
                 <p className="text-[10px] text-console-muted uppercase font-mono mt-0.5">Alert density breakdown</p>
               </div>
-              
-              {/* Proportional Stacked Bar */}
+
               <div className="h-4 bg-console-input-bg rounded-full overflow-hidden flex border border-console-border">
                 {severityCounts.critical > 0 && (
-                  <div 
-                    style={{ width: `${(severityCounts.critical / totalAlerts) * 100}%` }} 
-                    className="h-full bg-console-critical transition-all duration-500 hover:opacity-80"
-                    title={`Critical: ${severityCounts.critical}`}
-                  />
+                  <div style={{ width: `${(severityCounts.critical / totalAlerts) * 100}%` }} className="h-full bg-console-critical transition-all duration-500 hover:opacity-80" title={`Critical: ${severityCounts.critical}`} />
                 )}
                 {severityCounts.high > 0 && (
-                  <div 
-                    style={{ width: `${(severityCounts.high / totalAlerts) * 100}%` }} 
-                    className="h-full bg-red-500 transition-all duration-500 hover:opacity-80"
-                    title={`High: ${severityCounts.high}`}
-                  />
+                  <div style={{ width: `${(severityCounts.high / totalAlerts) * 100}%` }} className="h-full bg-red-500 transition-all duration-500 hover:opacity-80" title={`High: ${severityCounts.high}`} />
                 )}
                 {severityCounts.medium > 0 && (
-                  <div 
-                    style={{ width: `${(severityCounts.medium / totalAlerts) * 100}%` }} 
-                    className="h-full bg-console-warning transition-all duration-500 hover:opacity-80"
-                    title={`Medium: ${severityCounts.medium}`}
-                  />
+                  <div style={{ width: `${(severityCounts.medium / totalAlerts) * 100}%` }} className="h-full bg-console-warning transition-all duration-500 hover:opacity-80" title={`Medium: ${severityCounts.medium}`} />
                 )}
                 {severityCounts.low > 0 && (
-                  <div 
-                    style={{ width: `${(severityCounts.low / totalAlerts) * 100}%` }} 
-                    className="h-full bg-console-positive transition-all duration-500 hover:opacity-80"
-                    title={`Low: ${severityCounts.low}`}
-                  />
+                  <div style={{ width: `${(severityCounts.low / totalAlerts) * 100}%` }} className="h-full bg-console-positive transition-all duration-500 hover:opacity-80" title={`Low: ${severityCounts.low}`} />
                 )}
               </div>
 
-              {/* Counts Grid */}
               <div className="grid grid-cols-2 gap-3.5 text-xs font-mono">
                 <div className="flex items-center gap-2 p-1.5 bg-console-bg border border-console-border rounded">
                   <span className="w-2.5 h-2.5 rounded-full bg-console-critical shrink-0" />
@@ -430,46 +377,42 @@ export function Dashboard({ onNavigate }: DashboardProps) {
               </div>
             </div>
 
-            {/* Live Actions Tracker Panel */}
             <div className="bg-console-panel border border-console-border rounded-md p-4 shadow-md space-y-4" id="mitigation-proposals">
               <div className="flex items-center justify-between border-b border-console-border pb-2">
                 <div>
-                  <h2 className="font-display font-semibold text-xs uppercase tracking-wider text-console-text">
-                    Mitigation Proposals
-                  </h2>
+                  <h2 className="font-display font-semibold text-xs uppercase tracking-wider text-console-text">Mitigation Proposals</h2>
                   <p className="text-[10px] text-console-muted uppercase font-mono mt-0.5">Pending approvals</p>
                 </div>
-                <button 
-                  onClick={() => onNavigate("Actions & Approvals")}
-                  className="font-mono text-[9px] text-console-accent uppercase hover:underline"
-                >
+                <button onClick={() => onNavigate("Actions & Approvals")} className="font-mono text-[9px] text-console-accent uppercase hover:underline">
                   Staging Desk
                 </button>
               </div>
 
               <div className="space-y-3 overflow-y-auto max-h-[220px]">
-                {actions.length === 0 ? (
+                {pendingActions.length === 0 ? (
                   <p className="text-xs text-console-muted italic py-4 text-center">No staging actions pending.</p>
                 ) : (
-                  actions.map((act) => (
-                    <div 
-                      key={act.id}
-                      className="p-2.5 rounded bg-console-input-bg border border-console-border flex flex-col gap-1.5"
-                    >
+                  pendingActions.map((act) => (
+                    <div key={act.id} className="p-2.5 rounded bg-console-input-bg border border-console-border flex flex-col gap-1.5">
                       <div className="flex items-center justify-between">
-                        <span className="font-display font-bold text-[11px] text-console-text uppercase tracking-wider">{act.type}</span>
+                        <span className="font-display font-bold text-[11px] text-console-text uppercase tracking-wider">
+                          {act.action_type.replace(/_/g, " ")}
+                        </span>
                         <StatusTag status={act.status} />
                       </div>
                       <div className="flex items-center justify-between text-[10px] font-mono text-console-muted">
-                        <span>Target: <span className="text-console-text truncate font-bold max-w-[120px] inline-block">{act.target}</span></span>
-                        <span>Risk: <span className="text-console-critical font-bold">{act.riskScore}%</span></span>
+                        <span>
+                          Target: <span className="text-console-text truncate font-bold max-w-[120px] inline-block">{act.target}</span>
+                        </span>
+                        <span>
+                          Risk: <span className="text-console-critical font-bold">{act.justification_json.risk_band}</span>
+                        </span>
                       </div>
                     </div>
                   ))
                 )}
               </div>
             </div>
-
           </div>
         </div>
       )}

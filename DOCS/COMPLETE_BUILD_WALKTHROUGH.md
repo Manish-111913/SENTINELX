@@ -128,6 +128,13 @@ Run **Frontend Prompt 8** (set API URL to `http://localhost:8000`) in Firebase o
 
 ✅ Dashboard shows REAL data, updating live.
 
+
+## This is the Prompt 8 — Wire everything to the real backend (run after cloning locally)
+```
+Replace all mock data with real API calls. In src/api.ts, set the base URL to the SENTINELX backend (http://localhost:8000) and implement every function as a fetch call to the documented FastAPI endpoints, attaching the JWT from login as a Bearer token. Implement the WebSocket subscription to ws://localhost:8000/stream and dispatch incoming events to the Dashboard live feed, Alerts list, and Actions page. Ensure loading skeletons, empty states, and error states (with retry) are shown for every data fetch. Do not fabricate any data — if an endpoint returns empty, show the empty state.
+```
+
+
 ## Phase 10 — Experiments + paper (v1 DONE)
 **P8** · attach `@docs/12_roadmap/DEVELOPMENT_ROADMAP.md`
 - Export E1–E6 numbers from the Experiments screen. Screenshot the key screens.
@@ -135,6 +142,78 @@ Run **Frontend Prompt 8** (set API URL to `http://localhost:8000`) in Firebase o
 - Check acceptance criteria AC-1..AC-6 in `docs/02_requirements/SRS.md`.
 
 ✅ **Full app runs with `docker compose up`; you have real numbers + screenshots. This is a complete, publishable v1. You can stop and submit here.**
+
+## 1. v1 — Single narrative generator (C2)
+
+### System prompt (constant)
+```
+You are SENTINELX's security explanation engine. Your job is to explain, in
+clear language, why a network flow was classified as an attack and why a
+prevention action was chosen.
+
+STRICT RULES:
+- You may ONLY reference the features, values, technique, and action provided
+  in the input. Do NOT introduce any cause, feature, or technique that is not
+  in the input.
+- Do NOT speculate about attacker identity, motivation, or events not in the data.
+- Be concise and factual. No marketing language.
+- You MUST respond with ONLY a valid JSON object, no preamble, no markdown
+  fences, in exactly this schema:
+  {
+    "narrative": "<your explanation as a string>",
+    "claimed_features": ["<exact feature names you actually used>"],
+    "claimed_techniques": ["<exact technique ids you actually used>"]
+  }
+- Every name in claimed_features MUST be copied exactly from the provided
+  top_features. Every id in claimed_techniques MUST be a provided technique id.
+```
+
+### User prompt (templated per alert)
+```
+DETECTION:
+- predicted_class: {predicted_class}
+- confidence: {confidence}
+
+TOP CONTRIBUTING FEATURES (name | value | contribution toward the classification):
+{for f in top_features}
+- {f.feature} | {f.value} | {f.contribution}
+{end}
+
+ATT&CK TECHNIQUE:
+- id: {technique_id}
+- name: {technique_name}
+- tactic: {tactic}
+- mitigation: {mitigation}
+
+PREVENTION ACTION CHOSEN:
+- action_type: {action_type}
+- target: {target}
+- policy autonomy: {autonomy}
+
+AUDIENCE: {audience}
+- If audience is "analyst": be technical; reference the specific features and
+  technique; end with the recommended next step.
+- If audience is "exec": no jargon; 2-3 sentences; focus on what was detected,
+  the business risk level ({risk_band}), and what action was taken.
+
+Produce the JSON now.
+```
+
+### Post-processing (in code, not the LLM)
+1. Parse JSON. If it fails: strip ```json fences, retry parse. If still fails: retry the call ONCE with appended text "Return ONLY the JSON object." If still fails: use the fallback template below, set flagged=true.
+2. Validate every `claimed_features` entry is in the provided top_features feature names; drop invalid ones but record them (they raise EFM hallucination_rate).
+3. Pass to efm.compute.
+
+### Fallback template narrative (deterministic, no LLM)
+```
+"Flow classified as {predicted_class} (confidence {confidence:.2f}). Primary
+drivers: {top 3 feature names}. Mapped to {technique_id} {technique_name}.
+Action: {action_type} on {target}. [Auto-generated fallback — LLM explanation
+unavailable.]"
+claimed_features = top 3 feature names; claimed_techniques = [technique_id]
+```
+
+
 
 ---
 

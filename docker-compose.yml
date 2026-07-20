@@ -1,0 +1,76 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./BACKEND
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: sqlite:////app/data/sentinelx.db
+      LLM_PROVIDER: ollama
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: llama3.1:8b
+      ENFORCER: simulated
+      QUEUE_BACKEND: inprocess
+      EFM_THRESHOLD: "0.6"
+      JWT_SECRET: ${JWT_SECRET:-changeme-dev-secret}
+    volumes:
+      # Persist DB / trained model / RAG index across restarts.
+      - backend_data:/app/data
+      - backend_artifacts:/app/app/ml/artifacts
+      - backend_chroma:/app/chroma
+      # AI_ENV_SETUP.md §5: sentence-transformers downloads all-MiniLM-L6-v2
+      # (~90MB) to ~/.cache/huggingface on first RAG use — "do this once
+      # while online, it then works offline." Without persisting this cache,
+      # a rebuilt image would silently re-download it from the internet on
+      # next use instead of actually working offline.
+      - backend_hf_cache:/root/.cache/huggingface
+      # Read-only dataset mount so `docker compose exec backend python
+      # train.py --data-dir /data/...` works without baking the dataset
+      # into the image (see README "Train on the real dataset").
+      - ./DATASETS:/data:ro
+    depends_on:
+      ollama:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./FRONTEND
+    ports:
+      - "3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  ollama_models:
+  backend_data:
+  backend_artifacts:
+  backend_chroma:
+  backend_hf_cache:
+
+# No separate `chroma` service: rag.py uses Chroma's embedded PersistentClient
+# (writes to ./chroma inside the backend container, persisted via the
+# backend_chroma volume above), not a Chroma server. A real Chroma/pgvector
+# server is a production-only swap (Roadmap §7), not needed for v1/local.

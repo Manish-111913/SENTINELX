@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect } from "react";
-import { api, User, UserRole } from "./api";
+import { api, User, WSEvent } from "./api";
 import { LoginPage } from "./components/pages/LoginPage";
 import { LandingPage } from "./components/pages/LandingPage";
 import { Dashboard } from "./components/pages/Dashboard";
@@ -54,29 +54,68 @@ export default function App() {
   });
   const [pageParams, setPageParams] = useState<any>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [safeModeActive, setSafeModeActive] = useState(true);
+  const [safeModeActive, setSafeModeActive] = useState(false);
+  const [wsStatus, setWsStatus] = useState<"connecting" | "connected" | "disconnected">("disconnected");
+  const [streamEvent, setStreamEvent] = useState<WSEvent | null>(null);
+  const [modelChip, setModelChip] = useState<string>("");
   const [theme, setTheme] = useState<"light" | "dark" | string>(() => {
     const saved = localStorage.getItem("sentinelx-theme");
     return saved || "dark";
   });
 
-  // Sync current user and Safe Mode state
+  // Hydrate currentUser from localStorage once on mount. Deliberately NOT
+  // re-run on [currentUser] — api.getCurrentUser() does a fresh JSON.parse
+  // every call, so a new (but content-identical) object reference would
+  // re-trigger this effect every render: an infinite effect -> setState ->
+  // re-render -> effect loop that also tears down/reopens the WS connection
+  // below on every cycle (which is why it never got past "connecting").
   useEffect(() => {
     const user = api.getCurrentUser();
-    if (user) {
-      setCurrentUser(user);
-    }
-    
+    if (user) setCurrentUser(user);
+  }, []);
+
+  // Sync Safe Mode state (no push event exists for it, so it's polled —
+  // real value from GET /admin/safe-mode, not assumed). Gated on
+  // currentUser: /admin/safe-mode requires auth, and this component mounts
+  // once for the whole session (including the pre-login landing/login
+  // screens), so polling unconditionally would 401 until login completes.
+  useEffect(() => {
+    if (!currentUser) return;
     const syncSafeMode = async () => {
-      const mode = await api.getSafeMode();
-      setSafeModeActive(mode);
+      try {
+        setSafeModeActive(await api.getSafeMode());
+      } catch {
+        // Non-fatal: the indicator just won't update this tick.
+      }
     };
     syncSafeMode();
-
-    // Poll Safe Mode status in case it is changed on other panels (like Admin)
     const interval = setInterval(syncSafeMode, 3000);
     return () => clearInterval(interval);
+  }, [currentUser]);
+
+  // Real backend/model info for the header chip (BACKEND.md §4 GET /version).
+  useEffect(() => {
+    api
+      .getVersion()
+      .then((v) => setModelChip(v.llm_model ? `${v.llm_provider}: ${v.llm_model}` : v.llm_provider))
+      .catch(() => setModelChip(""));
   }, []);
+
+  // Single global WS /stream connection (FRONTEND_UI.md §2: the live dot is
+  // in the top bar, not page-scoped) — pages that want live events read
+  // `streamEvent` (bumped on every message) rather than each opening their
+  // own socket.
+  useEffect(() => {
+    if (!currentUser) {
+      setWsStatus("disconnected");
+      return;
+    }
+    const unsubscribe = api.subscribeStream(
+      (event) => setStreamEvent(event),
+      (status) => setWsStatus(status)
+    );
+    return unsubscribe;
+  }, [currentUser]);
 
   // Sync theme to document body
   useEffect(() => {
@@ -239,17 +278,19 @@ export default function App() {
 
         {/* Global Telemetry context row */}
         <div className="flex items-center gap-2 sm:gap-4">
-          <LiveDot connected={true} />
-          
+          <LiveDot connected={wsStatus === "connected"} />
+
           <div className="hidden sm:block">
             <SafeModeIndicator active={safeModeActive} />
           </div>
 
-          {/* Model Chip */}
-          <div className="hidden lg:flex items-center gap-1 px-2.5 py-1 rounded bg-[#131b26] border border-[#253346] text-console-muted">
-            <Cpu className="w-3.5 h-3.5 text-[#4C8DFF]" />
-            <span className="font-mono text-[10px] tracking-wider font-bold">LXM-v1.4: GEMINI</span>
-          </div>
+          {/* Model Chip — real backend/provider info (GET /version) */}
+          {modelChip && (
+            <div className="hidden lg:flex items-center gap-1 px-2.5 py-1 rounded bg-[#131b26] border border-[#253346] text-console-muted">
+              <Cpu className="w-3.5 h-3.5 text-[#4C8DFF]" />
+              <span className="font-mono text-[10px] tracking-wider font-bold uppercase">{modelChip}</span>
+            </div>
+          )}
 
           {/* Theme Switcher Button */}
           <button
@@ -268,7 +309,7 @@ export default function App() {
           {/* Operator dropdown & logout profile */}
           <div className="flex items-center gap-2 pl-3 border-l border-[#253346]">
             <div className="flex flex-col text-right hidden sm:block">
-              <span className="font-sans text-xs font-bold text-[#E6EDF3] leading-none">{currentUser.name}</span>
+              <span className="font-sans text-xs font-bold text-[#E6EDF3] leading-none">{currentUser.email}</span>
               <span className="font-mono text-[9px] text-[#4C8DFF] uppercase tracking-wider mt-0.5 leading-none block">
                 {currentUser.role}
               </span>
@@ -389,7 +430,7 @@ export default function App() {
         {/* 3. Main Router / Panel viewport (Grows with overflow) */}
         <main className="flex-1 bg-console-bg overflow-y-auto relative z-10" id="main-viewport" role="main">
           {activePage === "Dashboard" && (
-            <Dashboard onNavigate={handleNavigate} />
+            <Dashboard onNavigate={handleNavigate} streamEvent={streamEvent} wsStatus={wsStatus} />
           )}
 
           {activePage === "Alerts" && (
@@ -407,10 +448,9 @@ export default function App() {
           )}
 
           {activePage === "Actions & Approvals" && (
-            <Actions 
-              initialTargetIp={pageParams?.targetIp} 
-              initialAlertClass={pageParams?.alertClass} 
-              onNavigate={handleNavigate} 
+            <Actions
+              initialAlertId={pageParams?.alertId}
+              onNavigate={handleNavigate}
             />
           )}
 
@@ -423,7 +463,7 @@ export default function App() {
           )}
 
           {activePage === "Admin" && (
-            <AdminPage onRoleChanged={(role) => setCurrentUser(prev => prev ? { ...prev, role } : null)} />
+            <AdminPage />
           )}
 
           {activePage === "Experiments" && (

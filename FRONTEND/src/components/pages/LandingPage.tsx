@@ -20,7 +20,6 @@ import {
   AlertTriangle
 } from "lucide-react";
 import { getBaseUrl } from "../../api";
-import { JustificationPanel } from "../JustificationPanel";
 import { TechniqueChip } from "../Tags";
 
 interface LandingPageProps {
@@ -208,31 +207,42 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
           )}
         </div>
 
-        {/* Hero Visual: Real Product Justification Panel */}
+        {/* Hero Visual: static illustrative example (the real, interactive
+            Justification Panel lives behind login at Alerts/Actions — it
+            fetches live data by alert ID, so it can't run on this
+            unauthenticated page). */}
         <div className="lg:col-span-5 w-full xl:pl-4" id="justification-demo-section">
           <div className="transform lg:scale-[0.98] xl:scale-100 origin-top-right transition-all">
             <div className="text-[10px] uppercase font-mono text-console-muted tracking-widest mb-3 flex items-center justify-between">
               <div className="flex items-center gap-1.5">
                 <Terminal className="w-3.5 h-3.5 text-console-accent animate-pulse" />
-                <span>LIVE JUSTIFICATION INSTANCE</span>
+                <span>ILLUSTRATIVE EXAMPLE OUTPUT</span>
               </div>
-              <span className="text-[9px] text-console-muted/60 lowercase font-mono">scroll to explore &darr;</span>
+              <span className="text-[9px] text-console-muted/60 lowercase font-mono">log in to see live data</span>
             </div>
-            <div className="max-h-[530px] overflow-y-auto pr-2 custom-scroll-container rounded-lg" id="hero-justification-scroll-container">
-              <JustificationPanel
-                type="Direct Reflection DDoS"
-                target="198.51.100.42"
-                riskScore={94}
-                riskBand="critical"
-                evidence={heroShapEvidence}
-                technique={heroTechnique}
-                narrative="Anomalous surge in inbound UDP packets to destination port 80, characterized by a near-zero source port entropy and a high overall volume (850k PPS), suggesting a direct reflection denial of service attack."
-                efm={0.91}
-                rollbackInfo="Reversible for 1h via SENTINELX policy."
-                policy="POL-BLOCK-CRITICAL-DDoS"
-                autonomy="semi-autonomous"
-                status="pending"
-              />
+            <div className="bg-console-panel border border-console-border rounded-md shadow-lg overflow-hidden p-4 space-y-4" id="hero-justification-static">
+              <div className="flex items-center justify-between">
+                <span className="font-display font-bold text-sm uppercase tracking-wider text-console-text">{heroTechnique.name.split(":")[0]}</span>
+                <span className="font-mono text-xs px-2 py-0.5 rounded bg-console-bg text-console-text border border-console-border">198.51.100.42</span>
+              </div>
+              <p className="font-sans text-xs text-console-text leading-relaxed p-3 bg-console-input-bg border border-console-border rounded">
+                Anomalous surge in inbound UDP packets to destination port 80, characterized by a near-zero source port entropy and a high overall volume (850k PPS), suggesting a direct reflection denial of service attack.
+              </p>
+              <div className="space-y-1.5">
+                {heroShapEvidence.map((f) => (
+                  <div key={f.feature} className="flex items-center justify-between text-xs font-mono">
+                    <span className="text-console-muted truncate">{f.feature}</span>
+                    <span className={f.contribution >= 0 ? "text-[#4C8DFF] font-bold" : "text-[#3FB950] font-bold"}>
+                      {f.contribution >= 0 ? "+" : ""}
+                      {f.contribution.toFixed(2)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div className="flex items-center justify-between border-t border-console-border pt-3">
+                <TechniqueChip id={heroTechnique.id} name={heroTechnique.name} tactic={heroTechnique.tactic} />
+                <span className="font-mono text-xs px-2 py-1 rounded bg-emerald-500/10 border border-console-positive/30 text-console-positive font-bold">EFM 0.91</span>
+              </div>
             </div>
           </div>
         </div>

@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+*.db
+sentinelx.db
+app/ml/artifacts/*
+!app/ml/artifacts/.gitkeep
+chroma/

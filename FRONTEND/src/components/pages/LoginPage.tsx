@@ -33,13 +33,16 @@ export function LoginPage({ onLoginSuccess, onNavigate }: LoginPageProps) {
     }
   };
 
-  const handleQuickLogin = async (targetEmail: string) => {
-    setEmail(targetEmail);
-    setPassword("password");
+  // Only the real seeded admin account exists out of the box (BACKEND/app/seed.py).
+  // Additional viewer/analyst/researcher accounts must be created for real by
+  // an admin — there is no fake demo login for roles that don't exist yet.
+  const handleQuickLogin = async () => {
+    setEmail("admin@sentinelx.local");
+    setPassword("ChangeMe123!");
     setError(null);
     setLoading(true);
     try {
-      const user = await api.login(targetEmail, "password");
+      const user = await api.login("admin@sentinelx.local", "ChangeMe123!");
       onLoginSuccess(user);
     } catch (err: any) {
       setError(err.message);
@@ -140,43 +143,19 @@ export function LoginPage({ onLoginSuccess, onNavigate }: LoginPageProps) {
           </button>
         </form>
 
-        {/* Quick access logins */}
+        {/* Quick access: the one real seeded account (BACKEND/app/seed.py) */}
         <div className="border-t border-[#253346]/50 mt-6 pt-5 space-y-2">
-          <p className="font-mono text-[9px] text-console-muted uppercase tracking-wider font-bold text-center">
-            Operator Access Overrides (Select Role Profile)
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              onClick={() => handleQuickLogin("analyst@sentinelx.ai")}
-              className="px-2 py-1.5 rounded bg-[#0F1620] hover:bg-[#121a25] border border-[#253346] text-[10px] font-mono text-console-text transition-colors text-left flex flex-col"
-            >
-              <span className="text-[#4C8DFF] font-bold uppercase">Analyst</span>
-              <span className="text-console-muted text-[9px] truncate">Sarah Connor</span>
-            </button>
-            <button
-              onClick={() => handleQuickLogin("admin@sentinelx.ai")}
-              className="px-2 py-1.5 rounded bg-[#0F1620] hover:bg-[#121a25] border border-[#253346] text-[10px] font-mono text-console-text transition-colors text-left flex flex-col"
-            >
-              <span className="text-console-critical font-bold uppercase">Admin</span>
-              <span className="text-console-muted text-[9px] truncate">David Admin</span>
-            </button>
-            <button
-              onClick={() => handleQuickLogin("researcher@sentinelx.ai")}
-              className="px-2 py-1.5 rounded bg-[#0F1620] hover:bg-[#121a25] border border-[#253346] text-[10px] font-mono text-console-text transition-colors text-left flex flex-col"
-            >
-              <span className="text-console-warning font-bold uppercase">Researcher</span>
-              <span className="text-console-muted text-[9px] truncate">Elena Research</span>
-            </button>
-            <button
-              onClick={() => handleQuickLogin("viewer@sentinelx.ai")}
-              className="px-2 py-1.5 rounded bg-[#0F1620] hover:bg-[#121a25] border border-[#253346] text-[10px] font-mono text-console-text transition-colors text-left flex flex-col"
-            >
-              <span className="text-[#3FB950] font-bold uppercase">Viewer</span>
-              <span className="text-console-muted text-[9px] truncate">Alex Viewer</span>
-            </button>
-          </div>
+          <button
+            onClick={handleQuickLogin}
+            className="w-full px-3 py-2 rounded bg-[#0F1620] hover:bg-[#121a25] border border-[#253346] text-[10px] font-mono text-console-text transition-colors text-left flex flex-col"
+            id="login-quick-admin"
+          >
+            <span className="text-console-critical font-bold uppercase">Sign in as seeded admin</span>
+            <span className="text-console-muted text-[9px] truncate">admin@sentinelx.local</span>
+          </button>
           <p className="text-[9px] font-sans text-console-muted text-center mt-2 italic">
-            Default bypass password is &quot;password&quot;. Self-signup is disabled by policy.
+            Additional users (viewer/analyst/researcher) must be created by an admin.
+            Self-signup is disabled by policy.
           </p>
         </div>
       </div>

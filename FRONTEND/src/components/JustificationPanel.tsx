@@ -4,252 +4,243 @@
  */
 
 import React, { useState, useEffect } from "react";
-import { 
-  AlertCircle, 
-  ArrowRight, 
-  ShieldCheck, 
-  HelpCircle, 
-  Terminal, 
-  RefreshCcw, 
-  FileText, 
-  Sliders, 
-  Info, 
-  Users, 
-  Zap, 
-  Layers 
+import {
+  AlertCircle,
+  ArrowRight,
+  Terminal,
+  RefreshCcw,
+  FileText,
+  Sliders,
+  Info,
+  Zap,
+  Layers,
+  ThumbsUp,
+  ThumbsDown
 } from "lucide-react";
-import { api, ShapValue, AttackTechnique, Action } from "../api";
+import { api, ApiError, TopFeature, Justification, Narrative, Action, ThreatTechnique, severityBand } from "../api";
 import { ShapBars } from "./ShapBars";
 import { EfmBadge, SeverityTag, TechniqueChip, StatusTag } from "./Tags";
 
 interface JustificationPanelProps {
-  actionId?: string;
-  type: string;             // Action Type e.g., "Block IP Source"
-  target: string;           // Target resource e.g., "198.51.100.42"
-  riskScore: number;        // 0-100 score (or confidence)
-  riskBand: "low" | "medium" | "high" | "critical";
-  evidence: ShapValue[];    // SHAP values
-  technique: AttackTechnique;
-  narrative: string;        // Model-generated justification text
-  efm: number;              // Explanation Fidelity Measure
-  rollbackInfo: string;     // Reversible metrics
-  policy: string;           // Code identifier of rule
-  autonomy: "manual" | "semi-autonomous" | "autonomous";
-  status?: string;          // e.g., pending, applied, etc.
+  alertId: string;
+  predictedClass: string;
+  confidence: number;
+  severity: number; // raw 0..1
+  status?: string;
+  justification: Justification | null; // null while the async narrate+EFM worker hasn't produced one yet
   footerActions?: React.ReactNode;
   onNavigate?: (page: string, params?: any) => void;
 }
 
 export const JustificationPanel: React.FC<JustificationPanelProps> = ({
-  actionId,
-  type,
-  target,
-  riskScore,
-  riskBand,
-  evidence,
-  technique,
-  narrative,
-  efm,
-  rollbackInfo,
-  policy,
-  autonomy,
+  alertId,
+  predictedClass,
+  confidence,
+  severity,
   status,
+  justification,
   footerActions,
   onNavigate
 }) => {
-  const isEfmBelowThreshold = efm < 0.80;
-
-  // Explanation state (SHAP vs LIME)
   const [method, setMethod] = useState<"shap" | "lime">("shap");
-  const [evidenceFeatures, setEvidenceFeatures] = useState<ShapValue[]>(evidence);
+  const [evidenceFeatures, setEvidenceFeatures] = useState<TopFeature[]>([]);
   const [loadingEvidence, setLoadingEvidence] = useState(false);
+  const [evidenceError, setEvidenceError] = useState<string | null>(null);
 
-  // Audience Narrative selection state
-  const [audience, setAudience] = useState<"analyst" | "executive" | "technical">("analyst");
-  const [narrativeText, setNarrativeText] = useState(narrative);
+  const [audience, setAudience] = useState<"analyst" | "exec">("analyst");
+  const [narrative, setNarrative] = useState<Narrative | null>(null);
   const [loadingNarrative, setLoadingNarrative] = useState(false);
+  const [feedbackSent, setFeedbackSent] = useState<"faithful" | "unfaithful" | null>(null);
 
-  // Perturbation test state
+  const [technique, setTechnique] = useState<ThreatTechnique | null>(null);
+
   const [disabledFeatures, setDisabledFeatures] = useState<string[]>([]);
   const [perturbationResult, setPerturbationResult] = useState<{
     running: boolean;
-    tested: boolean;
-    originalClass: string;
-    perturbedClass: string;
-    originalConfidence: number;
-    perturbedConfidence: number;
-    predictionFlipped: boolean;
+    changed: boolean;
+    original: { predicted_class: string; confidence: number };
+    perturbed: { predicted_class: string; confidence: number };
   } | null>(null);
 
-  // Spawned mitigation actions
   const [relatedActions, setRelatedActions] = useState<Action[]>([]);
 
-  // Synchronize internal state with new props when active alert/action changes
+  const techniqueId = justification?.evidence.attack_technique.split(" ")[0] ?? null;
+  const efm = justification?.faithfulness.efm ?? narrative?.efm ?? null;
+  const flagged = justification?.faithfulness.flagged ?? narrative?.flagged ?? false;
+
+  // Reset per-alert state
   useEffect(() => {
     setMethod("shap");
     setAudience("analyst");
-    setEvidenceFeatures(evidence);
-    setNarrativeText(narrative);
     setDisabledFeatures([]);
     setPerturbationResult(null);
-  }, [actionId, evidence, narrative]);
+    setFeedbackSent(null);
+  }, [alertId]);
 
-  // Fetch SHAP vs LIME explanation when toggle changes
+  // SHAP/LIME evidence
   useEffect(() => {
-    if (!actionId) return;
-    const fetchExplanation = async () => {
-      setLoadingEvidence(true);
-      try {
-        const res = await api.getExplanation(actionId, method);
-        setEvidenceFeatures(res.features);
-      } catch (err) {
-        console.warn("Could not retrieve method explanation from server, using prop default", err);
-        setEvidenceFeatures(method === "shap" ? evidence : evidence.map(f => ({ ...f, contribution: f.contribution * 0.9 })));
-      } finally {
-        setLoadingEvidence(false);
-      }
+    let cancelled = false;
+    setLoadingEvidence(true);
+    setEvidenceError(null);
+    api
+      .getExplanation(alertId, method)
+      .then((attribution) => {
+        if (!cancelled) setEvidenceFeatures(attribution.top_features);
+      })
+      .catch((err) => {
+        if (!cancelled) setEvidenceError(err instanceof ApiError ? err.message : "Couldn't load explanation.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingEvidence(false);
+      });
+    return () => {
+      cancelled = true;
     };
-    fetchExplanation();
-  }, [actionId, method, evidence]);
+  }, [alertId, method]);
 
-  // Fetch tailored audience narrative when audience changes
+  // Narrative (audience-tailored)
   useEffect(() => {
-    if (!actionId) return;
-    const fetchNarrativeText = async () => {
-      setLoadingNarrative(true);
-      try {
-        const res = await api.getNarrative(actionId, audience);
-        setNarrativeText(res.narrative);
-      } catch (err) {
-        console.warn("Could not retrieve audience narrative from server, using prop default", err);
-        setNarrativeText(narrative);
-      } finally {
-        setLoadingNarrative(false);
-      }
+    let cancelled = false;
+    setLoadingNarrative(true);
+    api
+      .getNarrative(alertId, audience)
+      .then((n) => {
+        if (!cancelled) setNarrative(n);
+      })
+      .catch(() => {
+        if (!cancelled) setNarrative(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingNarrative(false);
+      });
+    return () => {
+      cancelled = true;
     };
-    fetchNarrativeText();
-  }, [actionId, audience, narrative]);
+  }, [alertId, audience]);
 
-  // Load related spawned actions
+  // Full ATT&CK technique detail (id/name/tactic/mitigation)
   useEffect(() => {
-    const fetchRelatedActions = async () => {
-      try {
-        const allActions = await api.getActions();
-        // Match related actions by target IP or matching policy/technique ID
-        const matched = allActions.filter(act => 
-          act.target === target || 
-          act.target.includes(target) ||
-          (target && target.includes(act.target)) ||
-          act.policy.includes(technique.id) ||
-          act.technique.id === technique.id
-        );
-        setRelatedActions(matched);
-      } catch (e) {
-        console.error(e);
-      }
+    if (!techniqueId) {
+      setTechnique(null);
+      return;
+    }
+    let cancelled = false;
+    api
+      .getThreatTechniques()
+      .then((all) => {
+        if (!cancelled) setTechnique(all.find((t) => t.technique_id === techniqueId) ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setTechnique(null);
+      });
+    return () => {
+      cancelled = true;
     };
-    fetchRelatedActions();
-  }, [actionId, target, technique.id]);
+  }, [techniqueId]);
 
-  // Perturbation test runner
+  // Actions spawned by this alert
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getActions({ alertId })
+      .then((page) => {
+        if (!cancelled) setRelatedActions(page.items);
+      })
+      .catch(() => {
+        if (!cancelled) setRelatedActions([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [alertId]);
+
   const runPerturbationTest = async () => {
-    if (!actionId) return;
+    if (disabledFeatures.length === 0) return;
     setPerturbationResult({
       running: true,
-      tested: false,
-      originalClass: "",
-      perturbedClass: "",
-      originalConfidence: 0,
-      perturbedConfidence: 0,
-      predictionFlipped: false
+      changed: false,
+      original: { predicted_class: "", confidence: 0 },
+      perturbed: { predicted_class: "", confidence: 0 },
     });
-
-    // Artificially delay for realistic computational cycle feel
-    setTimeout(async () => {
-      try {
-        const res = await api.postPerturb(actionId, disabledFeatures);
-        setPerturbationResult({
-          running: false,
-          tested: true,
-          originalClass: res.originalClass,
-          perturbedClass: res.perturbedClass,
-          originalConfidence: res.originalConfidence,
-          perturbedConfidence: res.perturbedConfidence,
-          predictionFlipped: res.predictionFlipped
-        });
-
-        // Add system audit trail
-        api.addAuditLog(
-          "system",
-          "Explanation Stability Test",
-          actionId,
-          `Perturbed features: [${disabledFeatures.join(", ")}]. Prediction flipped: ${res.predictionFlipped ? "YES" : "NO"}`
-        );
-      } catch (err) {
-        console.error("Perturbation failed", err);
-      }
-    }, 1000);
+    try {
+      const res = await api.postPerturb(alertId, disabledFeatures, "remove");
+      setPerturbationResult({
+        running: false,
+        changed: res.changed,
+        original: res.original,
+        perturbed: res.perturbed,
+      });
+    } catch (err) {
+      setPerturbationResult(null);
+      console.error("Perturbation failed", err);
+    }
   };
 
   const toggleFeatureDisable = (featureName: string) => {
-    setDisabledFeatures(prev => 
-      prev.includes(featureName) 
-        ? prev.filter(f => f !== featureName)
-        : [...prev, featureName]
-    );
+    setDisabledFeatures((prev) => (prev.includes(featureName) ? prev.filter((f) => f !== featureName) : [...prev, featureName]));
   };
 
+  const sendFeedback = async (verdict: "faithful" | "unfaithful") => {
+    if (!narrative) return;
+    try {
+      await api.submitNarrativeFeedback(narrative.id, verdict);
+      setFeedbackSent(verdict);
+    } catch (err) {
+      console.error("Feedback submission failed", err);
+    }
+  };
+
+  const isEfmBelowThreshold = flagged || (efm !== null && efm < 0.6);
+  const riskBand = justification?.risk_band ?? severityBand(severity);
+
   return (
-    <div 
+    <div
       className={`bg-console-panel border rounded-md shadow-lg overflow-hidden transition-all ${
-        isEfmBelowThreshold 
-          ? "border-l-4 border-l-console-warning border-console-border" 
-          : "border-console-border"
+        isEfmBelowThreshold ? "border-l-4 border-l-console-warning border-console-border" : "border-console-border"
       }`}
-      id={`justification-panel-${actionId || "default"}`}
+      id={`justification-panel-${alertId}`}
     >
       {/* 1. Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-4 bg-console-header-bg border-b border-console-border gap-3">
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center flex-wrap gap-2">
-            <span className="font-display font-bold text-sm tracking-wider uppercase text-console-text">{type}</span>
-            <span className="font-mono text-xs px-2 py-0.5 rounded bg-console-bg text-console-text border border-console-border truncate select-all" title="Target entity">
-              {target}
+            <span className="font-display font-bold text-sm tracking-wider uppercase text-console-text">
+              {justification ? justification.action_type.replace(/_/g, " ") : `Detection: ${predictedClass}`}
             </span>
+            {justification && (
+              <span className="font-mono text-xs px-2 py-0.5 rounded bg-console-bg text-console-text border border-console-border truncate select-all" title="Target entity">
+                {justification.target}
+              </span>
+            )}
             {status && <StatusTag status={status} />}
           </div>
           <p className="font-sans text-[11px] text-console-muted">
-            Decision instance ID: <span className="font-mono">{actionId || "auto-eval"}</span>
+            Alert ID: <span className="font-mono">{alertId}</span>
           </p>
         </div>
 
-        {/* Risk / Confidence indicators */}
         <div className="flex items-center gap-3">
           <div className="flex flex-col text-right">
             <span className="font-sans text-[10px] text-console-muted uppercase tracking-wider">CONFIDENCE</span>
-            <span className="font-mono text-lg font-extrabold text-console-text">{riskScore}%</span>
+            <span className="font-mono text-lg font-extrabold text-console-text">{Math.round(confidence * 100)}%</span>
           </div>
-          <SeverityTag severity={riskBand} />
+          <SeverityTag severity={riskBand.toLowerCase() as any} />
         </div>
       </div>
 
       {/* 2. Main Content Sections */}
       <div className="p-4 space-y-6">
-        
         {/* SECTION A: Model Narrative & Audience Control */}
         <div className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="flex items-center flex-wrap gap-2.5">
               <div className="flex items-center gap-2">
                 <Terminal className="w-4 h-4 text-console-accent" />
-                <span className="text-[10px] uppercase font-mono text-console-muted tracking-wider">
-                  Explanation narrative (LLM reasoning)
-                </span>
+                <span className="text-[10px] uppercase font-mono text-console-muted tracking-wider">Explanation narrative (LLM reasoning)</span>
               </div>
-              <EfmBadge score={efm} />
+              {efm !== null && <EfmBadge score={efm} />}
             </div>
-            
-            {/* Audience Toggle controls */}
+
             <div className="flex items-center gap-1.5 p-0.5 bg-console-bg border border-console-border rounded">
               <button
                 onClick={() => setAudience("analyst")}
@@ -260,41 +251,60 @@ export const JustificationPanel: React.FC<JustificationPanelProps> = ({
                 Analyst
               </button>
               <button
-                onClick={() => setAudience("executive")}
+                onClick={() => setAudience("exec")}
                 className={`px-2 py-0.5 text-[9px] font-mono font-bold uppercase rounded transition-colors ${
-                  audience === "executive" ? "bg-console-accent-dim text-console-accent border border-console-accent/20" : "text-console-muted hover:text-console-text"
+                  audience === "exec" ? "bg-console-accent-dim text-console-accent border border-console-accent/20" : "text-console-muted hover:text-console-text"
                 }`}
               >
                 Executive
-              </button>
-              <button
-                onClick={() => setAudience("technical")}
-                className={`px-2 py-0.5 text-[9px] font-mono font-bold uppercase rounded transition-colors ${
-                  audience === "technical" ? "bg-console-accent-dim text-console-accent border border-console-accent/20" : "text-console-muted hover:text-console-text"
-                }`}
-              >
-                Technical
               </button>
             </div>
           </div>
 
           <div className="p-3 bg-console-input-bg border border-console-border rounded-md relative min-h-[72px]">
-            {loadingNarrative ? (
+            {loadingNarrative && (
               <div className="absolute inset-0 flex items-center justify-center bg-console-input-bg/80">
                 <div className="w-4 h-4 border-2 border-t-console-accent border-r-transparent animate-spin rounded-full"></div>
               </div>
-            ) : null}
-            <p className="font-sans text-xs text-console-text leading-relaxed">
-              {narrativeText}
-            </p>
-            
-            {/* Low confidence caution banner */}
-            {isEfmBelowThreshold && (
+            )}
+            {!loadingNarrative && !narrative && (
+              <p className="font-sans text-xs text-console-muted italic">
+                No {audience} narrative generated yet — the narration worker may still be running, or hasn't produced this audience.
+              </p>
+            )}
+            {narrative && <p className="font-sans text-xs text-console-text leading-relaxed">{narrative.text}</p>}
+
+            {isEfmBelowThreshold && narrative && (
               <div className="mt-3 flex items-start gap-2 p-2 rounded bg-amber-500/10 border border-console-warning/20">
                 <AlertCircle className="w-4 h-4 text-console-warning shrink-0 mt-0.5" />
                 <p className="font-sans text-[11px] text-console-text leading-relaxed">
-                  <span className="font-semibold text-console-warning">Low-confidence explanation — review before trusting.</span> SHAP feature contributions mismatch natural language claims. Manually verify features below.
+                  <span className="font-semibold text-console-warning">Low-confidence explanation — review before trusting.</span> SHAP feature contributions mismatch natural language claims.
                 </p>
+              </div>
+            )}
+
+            {narrative && (
+              <div className="mt-3 flex items-center gap-2 border-t border-console-border pt-2">
+                <span className="font-mono text-[9px] text-console-muted uppercase">Faithful?</span>
+                <button
+                  onClick={() => sendFeedback("faithful")}
+                  disabled={feedbackSent !== null}
+                  className={`p-1 rounded border transition-colors disabled:opacity-40 ${
+                    feedbackSent === "faithful" ? "bg-console-positive/20 border-console-positive text-console-positive" : "border-console-border text-console-muted hover:text-console-positive"
+                  }`}
+                >
+                  <ThumbsUp className="w-3 h-3" />
+                </button>
+                <button
+                  onClick={() => sendFeedback("unfaithful")}
+                  disabled={feedbackSent !== null}
+                  className={`p-1 rounded border transition-colors disabled:opacity-40 ${
+                    feedbackSent === "unfaithful" ? "bg-console-critical/20 border-console-critical text-console-critical" : "border-console-border text-console-muted hover:text-console-critical"
+                  }`}
+                >
+                  <ThumbsDown className="w-3 h-3" />
+                </button>
+                {feedbackSent && <span className="font-mono text-[9px] text-console-muted">Recorded</span>}
               </div>
             )}
           </div>
@@ -304,17 +314,23 @@ export const JustificationPanel: React.FC<JustificationPanelProps> = ({
         <div className="p-3 bg-console-header-bg border border-console-border rounded-md space-y-2">
           <div className="flex items-center gap-1.5 text-[10px] uppercase font-mono text-console-muted tracking-wider">
             <FileText className="w-3.5 h-3.5 text-console-muted" />
-            <span>ATT&CK Threat Mapping</span>
+            <span>ATT&amp;CK Threat Mapping</span>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5">
-            <TechniqueChip id={technique.id} name={technique.name} tactic={technique.tactic} />
-            <span className="font-mono text-[10px] text-console-muted">
-              TACTIC: <span className="text-console-text uppercase font-semibold">{technique.tactic}</span>
-            </span>
-          </div>
-          <p className="font-sans text-[11px] text-console-muted pt-1 leading-normal">
-            <span className="text-console-text font-medium">Mitigation:</span> {technique.mitigation}
-          </p>
+          {technique ? (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5">
+                <TechniqueChip id={technique.technique_id} name={technique.name} tactic={technique.tactic} />
+                <span className="font-mono text-[10px] text-console-muted">
+                  TACTIC: <span className="text-console-text uppercase font-semibold">{technique.tactic}</span>
+                </span>
+              </div>
+              <p className="font-sans text-[11px] text-console-muted pt-1 leading-normal">
+                <span className="text-console-text font-medium">Mitigation:</span> {technique.mitigation}
+              </p>
+            </>
+          ) : (
+            <p className="text-[11px] text-console-muted italic">No technique mapping available yet.</p>
+          )}
         </div>
 
         {/* SECTION C: Evidence Selector & ShapBars */}
@@ -322,12 +338,9 @@ export const JustificationPanel: React.FC<JustificationPanelProps> = ({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <ArrowRight className="w-4 h-4 text-console-accent" />
-              <span className="text-[10px] uppercase font-mono text-console-muted tracking-wider">
-                Tabular Feature Evidence (Explanation Weights)
-              </span>
+              <span className="text-[10px] uppercase font-mono text-console-muted tracking-wider">Tabular Feature Evidence (Explanation Weights)</span>
             </div>
-            
-            {/* SHAP vs LIME switch */}
+
             <div className="flex items-center gap-1.5 p-0.5 bg-console-bg border border-console-border rounded">
               <button
                 onClick={() => setMethod("shap")}
@@ -349,16 +362,17 @@ export const JustificationPanel: React.FC<JustificationPanelProps> = ({
           </div>
 
           <div className="p-3 bg-console-input-bg/60 border border-console-border rounded-md relative min-h-[120px]">
-            {loadingEvidence ? (
+            {loadingEvidence && (
               <div className="absolute inset-0 flex items-center justify-center bg-console-input-bg/80 z-20">
                 <div className="w-5 h-5 border-2 border-t-console-accent border-r-transparent animate-spin rounded-full"></div>
               </div>
-            ) : null}
-            <ShapBars features={evidenceFeatures} />
+            )}
+            {evidenceError && <p className="text-xs text-console-critical font-mono">{evidenceError}</p>}
+            {!evidenceError && <ShapBars features={evidenceFeatures} />}
           </div>
         </div>
 
-        {/* SECTION D: Counterfactual Perturbation Testing Sandbox */}
+        {/* SECTION D: Perturbation Testing Sandbox (E2 / PC, made visible) */}
         <div className="bg-console-header-bg/40 border border-console-border rounded-md p-4 space-y-4" id="perturbation-testing-tool">
           <div className="border-b border-console-border pb-2">
             <div className="flex items-center justify-between">
@@ -366,27 +380,21 @@ export const JustificationPanel: React.FC<JustificationPanelProps> = ({
                 <Sliders className="w-4 h-4" />
                 Explanation Stability Sandbox (Perturbation)
               </h4>
-              <EfmBadge score={efm} />
+              {efm !== null && <EfmBadge score={efm} />}
             </div>
             <p className="font-sans text-[11px] text-console-muted mt-1">
-              Select specific critical features to suppress to test if model prediction is resilient or Counterfactual Flipped.
+              Select cited features to remove and re-run detection — flips the prediction only if they were genuinely load-bearing.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-            {/* Feature selector */}
             <div className="md:col-span-5 space-y-3">
-              <span className="font-mono text-[9px] text-console-muted uppercase tracking-wider block">
-                Omit active inputs:
-              </span>
+              <span className="font-mono text-[9px] text-console-muted uppercase tracking-wider block">Omit active inputs:</span>
               <div className="space-y-1.5 bg-console-input-bg p-2.5 border border-console-border rounded max-h-[130px] overflow-y-auto">
                 {evidenceFeatures.map((f, idx) => {
                   const isOmitted = disabledFeatures.includes(f.feature);
                   return (
-                    <label 
-                      key={idx} 
-                      className="flex items-center gap-2 cursor-pointer text-xs font-mono select-none"
-                    >
+                    <label key={idx} className="flex items-center gap-2 cursor-pointer text-xs font-mono select-none">
                       <input
                         type="checkbox"
                         checked={isOmitted}
@@ -400,7 +408,7 @@ export const JustificationPanel: React.FC<JustificationPanelProps> = ({
                   );
                 })}
               </div>
-              
+
               <button
                 onClick={runPerturbationTest}
                 disabled={disabledFeatures.length === 0 || perturbationResult?.running}
@@ -411,7 +419,6 @@ export const JustificationPanel: React.FC<JustificationPanelProps> = ({
               </button>
             </div>
 
-            {/* Sandbox results display */}
             <div className="md:col-span-7 bg-console-input-bg border border-console-border rounded p-3 flex flex-col justify-center min-h-[140px]">
               {!perturbationResult ? (
                 <div className="text-center space-y-1.5 py-4">
@@ -423,42 +430,42 @@ export const JustificationPanel: React.FC<JustificationPanelProps> = ({
               ) : perturbationResult.running ? (
                 <div className="text-center space-y-2 py-4">
                   <div className="w-5 h-5 border-2 border-t-console-warning border-r-transparent animate-spin rounded-full mx-auto"></div>
-                  <p className="text-[11px] font-mono text-console-muted">
-                    Recalculating prediction matrix...
-                  </p>
+                  <p className="text-[11px] font-mono text-console-muted">Recalculating prediction matrix...</p>
                 </div>
               ) : (
                 <div className="space-y-3 font-mono text-xs">
                   <div className="flex items-center justify-between border-b border-console-border pb-1.5">
                     <span className="text-[9px] text-console-muted uppercase">PERTURBED DECISION</span>
-                    <span className={`font-bold uppercase ${
-                      perturbationResult.predictionFlipped ? "text-console-positive" : "text-console-critical"
-                    }`}>
-                      {perturbationResult.perturbedClass}
+                    <span className={`font-bold uppercase ${perturbationResult.changed ? "text-console-positive" : "text-console-critical"}`}>
+                      {perturbationResult.perturbed.predicted_class}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 text-[11px]">
                     <div className="bg-console-bg p-1.5 rounded border border-console-border">
                       <span className="text-[9px] text-console-muted block">ORIGINAL CONF</span>
-                      <span className="font-bold">{(perturbationResult.originalConfidence * 100).toFixed(0)}%</span>
+                      <span className="font-bold">{(perturbationResult.original.confidence * 100).toFixed(0)}%</span>
                     </div>
                     <div className="bg-console-bg p-1.5 rounded border border-console-border">
                       <span className="text-[9px] text-console-muted block">PERTURBED CONF</span>
-                      <span className="font-bold">{(perturbationResult.perturbedConfidence * 100).toFixed(0)}%</span>
+                      <span className="font-bold">{(perturbationResult.perturbed.confidence * 100).toFixed(0)}%</span>
                     </div>
                   </div>
 
-                  <div className={`p-2 rounded text-[10px] border ${
-                    perturbationResult.predictionFlipped 
-                      ? "bg-green-500/10 border-console-positive/20 text-console-positive" 
-                      : "bg-red-500/10 border-console-critical/20 text-console-critical"
-                  }`}>
+                  <div
+                    className={`p-2 rounded text-[10px] border ${
+                      perturbationResult.changed ? "bg-green-500/10 border-console-positive/20 text-console-positive" : "bg-red-500/10 border-console-critical/20 text-console-critical"
+                    }`}
+                  >
                     <p className="font-sans leading-relaxed">
-                      {perturbationResult.predictionFlipped ? (
-                        <span>✔ <strong>Prediction flipped!</strong> Removing the cited explanation features flips the model's classification. Validates explanation fidelity (C2).</span>
+                      {perturbationResult.changed ? (
+                        <span>
+                          ✔ <strong>Prediction flipped!</strong> Removing the cited features flips the model's classification — validates explanation fidelity (C2).
+                        </span>
                       ) : (
-                        <span>✖ <strong>Prediction robust.</strong> Removing these features does not flip the decision. The model remains highly confident based on other active inputs.</span>
+                        <span>
+                          ✖ <strong>Prediction robust.</strong> Removing these features does not flip the decision.
+                        </span>
                       )}
                     </p>
                   </div>
@@ -479,14 +486,14 @@ export const JustificationPanel: React.FC<JustificationPanelProps> = ({
             <p className="text-xs text-console-muted italic">No mitigation actions currently staged for this alert.</p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {relatedActions.map(act => (
-                <div 
+              {relatedActions.map((act) => (
+                <div
                   key={act.id}
                   onClick={() => onNavigate?.("Actions & Approvals", { actionId: act.id })}
                   className="bg-console-bg border border-console-border hover:border-console-accent rounded p-2.5 cursor-pointer transition-colors flex items-center justify-between group"
                 >
                   <div className="space-y-1 truncate pr-2">
-                    <span className="font-mono text-[10px] text-console-accent uppercase font-bold block">{act.type}</span>
+                    <span className="font-mono text-[10px] text-console-accent uppercase font-bold block">{act.action_type.replace(/_/g, " ")}</span>
                     <span className="font-mono text-[11px] text-console-text block truncate font-medium">{act.target}</span>
                   </div>
                   <div className="flex flex-col items-end shrink-0 gap-1">
@@ -503,31 +510,31 @@ export const JustificationPanel: React.FC<JustificationPanelProps> = ({
         </div>
 
         {/* SECTION F: Execution Metadata */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 text-[11px] border-t border-console-border font-mono text-console-muted">
-          <div>
-            <span className="font-sans text-console-muted block">TRIGGER POLICY</span>
-            <span className="text-console-text font-bold uppercase">{policy}</span>
+        {justification && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 text-[11px] border-t border-console-border font-mono text-console-muted">
+            <div>
+              <span className="font-sans text-console-muted block">TRIGGER POLICY</span>
+              <span className="text-console-text font-bold uppercase">{justification.policy.rule_id ?? "none"}</span>
+            </div>
+            <div>
+              <span className="font-sans text-console-muted block">AUTONOMY PROFILE</span>
+              <span className="text-console-text font-bold uppercase">{justification.policy.autonomy}</span>
+            </div>
+            <div>
+              <span className="font-sans text-console-muted block">ROLLBACK SAFETY</span>
+              <span className="text-console-text font-bold uppercase flex items-center gap-1">
+                <RefreshCcw className="w-3 h-3 text-console-positive" />
+                {justification.rollback.reversible
+                  ? `Reversible${justification.rollback.ttl_seconds ? ` for ${Math.round(justification.rollback.ttl_seconds / 60)}m` : ""}`
+                  : "Irreversible"}
+              </span>
+            </div>
           </div>
-          <div>
-            <span className="font-sans text-console-muted block">AUTONOMY PROFILE</span>
-            <span className="text-console-text font-bold uppercase">{autonomy}</span>
-          </div>
-          <div>
-            <span className="font-sans text-console-muted block">ROLLBACK SAFETY</span>
-            <span className="text-console-text font-bold uppercase flex items-center gap-1">
-              <RefreshCcw className="w-3 h-3 text-console-positive" />
-              {rollbackInfo}
-            </span>
-          </div>
-        </div>
+        )}
       </div>
 
       {/* 5. Action Panel Footer */}
-      {footerActions && (
-        <div className="px-4 py-3 bg-console-header-bg/60 border-t border-console-border flex flex-wrap items-center justify-end gap-2.5">
-          {footerActions}
-        </div>
-      )}
+      {footerActions && <div className="px-4 py-3 bg-console-header-bg/60 border-t border-console-border flex flex-wrap items-center justify-end gap-2.5">{footerActions}</div>}
     </div>
   );
 };

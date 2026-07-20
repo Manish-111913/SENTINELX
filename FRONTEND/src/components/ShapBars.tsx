@@ -4,10 +4,10 @@
  */
 
 import React from "react";
-import { ShapValue } from "../api";
+import { TopFeature } from "../api";
 
 interface ShapBarsProps {
-  features: ShapValue[];
+  features: TopFeature[];
   maxVal?: number; // scale factor
 }
 

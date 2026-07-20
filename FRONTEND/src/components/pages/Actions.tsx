@@ -4,41 +4,56 @@
  */
 
 import React, { useEffect, useState } from "react";
-import { api, Action } from "../../api";
+import { api, Action, Alert, ACTION_TYPES } from "../../api";
 import { JustificationPanel } from "../JustificationPanel";
 import { ConfirmDialog } from "../ConfirmDialog";
-import { EmptyState } from "../FeedbackStates";
-import { PlayCircle, ShieldCheck, List, ShieldX, Terminal, RefreshCcw } from "lucide-react";
+import { EmptyState, ErrorState } from "../FeedbackStates";
+import { ShieldCheck, List, Terminal, RefreshCcw } from "lucide-react";
 
 interface ActionsProps {
-  initialTargetIp?: string;
-  initialAlertClass?: string;
+  initialAlertId?: string;
   onNavigate: (page: string, params?: any) => void;
 }
 
-export function Actions({ initialTargetIp, initialAlertClass, onNavigate }: ActionsProps) {
+export function Actions({ initialAlertId, onNavigate }: ActionsProps) {
   const [actions, setActions] = useState<Action[]>([]);
+  const [alertsById, setAlertsById] = useState<Record<string, Alert>>({});
   const [activeTab, setActiveTab] = useState<"pending" | "all">("pending");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  // Manual Form State
+  // Manual action form — the real backend spawns a manual action from an
+  // EXISTING alert (POST /actions/manual {alert_id, action_type}), not a
+  // free-text target — there's no way to fabricate a target without one.
   const [showManualForm, setShowManualForm] = useState(false);
-  const [manualType, setManualType] = useState("IP Block");
-  const [manualTarget, setManualTarget] = useState(initialTargetIp || "");
-  const [manualPolicy, setManualPolicy] = useState("");
+  const [recentAlerts, setRecentAlerts] = useState<Alert[]>([]);
+  const [manualAlertId, setManualAlertId] = useState(initialAlertId || "");
+  const [manualActionType, setManualActionType] = useState<string>(ACTION_TYPES[0]);
+  const [manualError, setManualError] = useState<string | null>(null);
 
-  // Dialog / State controllers
   const [confirmApproveId, setConfirmApproveId] = useState<string | null>(null);
   const [rejectId, setRejectId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [confirmRollbackId, setConfirmRollbackId] = useState<string | null>(null);
 
   const loadActions = async () => {
+    setLoading(true);
     try {
-      const data = await api.getActions();
-      setActions(data);
-    } catch (e) {
-      console.error(e);
+      const page = await api.getActions({ limit: 200 });
+      setActions(page.items);
+      setError(null);
+
+      const uniqueAlertIds = Array.from(new Set(page.items.map((a) => a.alert_id)));
+      const fetched = await Promise.all(
+        uniqueAlertIds.map((id) => api.getAlert(id).catch(() => null))
+      );
+      const map: Record<string, Alert> = {};
+      fetched.forEach((a) => {
+        if (a) map[a.id] = a;
+      });
+      setAlertsById(map);
+    } catch (e: any) {
+      setError(e.message || "Couldn't load actions.");
     } finally {
       setLoading(false);
     }
@@ -46,16 +61,26 @@ export function Actions({ initialTargetIp, initialAlertClass, onNavigate }: Acti
 
   useEffect(() => {
     loadActions();
-    if (initialTargetIp) {
+    if (initialAlertId) {
       setShowManualForm(true);
+      setManualAlertId(initialAlertId);
     }
-  }, [initialTargetIp]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialAlertId]);
+
+  useEffect(() => {
+    if (!showManualForm) return;
+    api
+      .getAlerts({ limit: 30 })
+      .then((page) => setRecentAlerts(page.items))
+      .catch(() => setRecentAlerts([]));
+  }, [showManualForm]);
 
   const handleApprove = async () => {
     if (!confirmApproveId) return;
     try {
       const updated = await api.approveAction(confirmApproveId);
-      setActions(prev => prev.map(a => a.id === confirmApproveId ? updated : a));
+      setActions((prev) => prev.map((a) => (a.id === confirmApproveId ? updated : a)));
     } catch (e) {
       console.error(e);
     } finally {
@@ -67,7 +92,7 @@ export function Actions({ initialTargetIp, initialAlertClass, onNavigate }: Acti
     if (!rejectId || !rejectReason.trim()) return;
     try {
       const updated = await api.rejectAction(rejectId, rejectReason);
-      setActions(prev => prev.map(a => a.id === rejectId ? updated : a));
+      setActions((prev) => prev.map((a) => (a.id === rejectId ? updated : a)));
     } catch (e) {
       console.error(e);
     } finally {
@@ -80,7 +105,7 @@ export function Actions({ initialTargetIp, initialAlertClass, onNavigate }: Acti
     if (!confirmRollbackId) return;
     try {
       const updated = await api.rollbackAction(confirmRollbackId);
-      setActions(prev => prev.map(a => a.id === confirmRollbackId ? updated : a));
+      setActions((prev) => prev.map((a) => (a.id === confirmRollbackId ? updated : a)));
     } catch (e) {
       console.error(e);
     } finally {
@@ -90,43 +115,35 @@ export function Actions({ initialTargetIp, initialAlertClass, onNavigate }: Acti
 
   const handleManualSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!manualTarget.trim()) return;
+    if (!manualAlertId.trim()) {
+      setManualError("Select an alert to trigger this action against.");
+      return;
+    }
     try {
-      const action = await api.createManualAction({
-        type: manualType,
-        target: manualTarget,
-        policy: manualPolicy || "POL-OPERATOR-MANUAL"
-      });
-      setActions(prev => [action, ...prev]);
+      const action = await api.createManualAction(manualAlertId, manualActionType);
+      setActions((prev) => [action, ...prev]);
+      const alert = await api.getAlert(manualAlertId).catch(() => null);
+      if (alert) setAlertsById((prev) => ({ ...prev, [alert.id]: alert }));
       setShowManualForm(false);
-      setManualTarget("");
-      setManualPolicy("");
-    } catch (e) {
-      console.error(e);
+      setManualAlertId("");
+      setManualError(null);
+    } catch (err: any) {
+      setManualError(err.message || "Couldn't dispatch manual action.");
     }
   };
 
+  const findAction = (id: string | null) => actions.find((a) => a.id === id) || null;
+
   const getApproveEffectText = () => {
-    const act = actions.find(a => a.id === confirmApproveId);
+    const act = findAction(confirmApproveId);
     if (!act) return "";
-    return `This will block ${act.target}. Reversible for 1 hour.`;
+    const ttl = act.justification_json.rollback.ttl_seconds;
+    return `This will apply ${act.action_type.replace(/_/g, " ")} on ${act.target}.${
+      act.justification_json.rollback.reversible ? ` Reversible${ttl ? ` for ${Math.round(ttl / 60)}m.` : "."}` : " This is irreversible."
+    }`;
   };
 
-  // Filter actions based on tab
-  const filteredActions = actions.filter(act => {
-    if (activeTab === "pending") return act.status === "pending";
-    return true; // all
-  });
-
-  const getTargetActionTarget = () => {
-    const act = actions.find(a => a.id === confirmApproveId);
-    return act ? act.target : "";
-  };
-
-  const getTargetRollbackTarget = () => {
-    const act = actions.find(a => a.id === confirmRollbackId);
-    return act ? act.target : "";
-  };
+  const filteredActions = actions.filter((act) => (activeTab === "pending" ? act.status === "pending" : true));
 
   if (loading) {
     return (
@@ -137,14 +154,19 @@ export function Actions({ initialTargetIp, initialAlertClass, onNavigate }: Acti
     );
   }
 
+  if (error) {
+    return (
+      <div className="p-6">
+        <ErrorState title="Couldn't load actions" message={error} onRetry={loadActions} />
+      </div>
+    );
+  }
+
   return (
     <div className="p-4 sm:p-6 space-y-6 font-sans text-console-text" id="actions-view-main">
-      {/* Page Title */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="font-display font-black text-xl sm:text-2xl tracking-wider uppercase">
-            Remediation Control Center
-          </h1>
+          <h1 className="font-display font-black text-xl sm:text-2xl tracking-wider uppercase">Remediation Control Center</h1>
           <p className="text-xs text-console-muted uppercase tracking-wide mt-0.5">
             Authorize or rollback network mitigation policies and dispatch manual interventions
           </p>
@@ -158,7 +180,6 @@ export function Actions({ initialTargetIp, initialAlertClass, onNavigate }: Acti
         </button>
       </div>
 
-      {/* Manual Intervention Modal Form */}
       {showManualForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
           <div className="w-full max-w-lg bg-console-panel border border-console-border rounded-md overflow-hidden shadow-2xl">
@@ -167,76 +188,55 @@ export function Actions({ initialTargetIp, initialAlertClass, onNavigate }: Acti
                 <Terminal className="w-4 h-4 text-console-accent" />
                 Dispatch Manual Mitigation Payload
               </span>
-              <button 
-                onClick={() => setShowManualForm(false)}
-                className="text-console-muted hover:text-console-text font-bold"
-              >
+              <button onClick={() => setShowManualForm(false)} className="text-console-muted hover:text-console-text font-bold">
                 ✕
               </button>
             </div>
-            
-            <form onSubmit={handleManualSubmit} className="p-5 space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="block font-mono text-[10px] text-console-muted uppercase tracking-wider font-bold">
-                    Mitigation Type
-                  </label>
-                  <select
-                    value={manualType}
-                    onChange={e => setManualType(e.target.value)}
-                    className="w-full p-2 bg-console-input-bg border border-console-border rounded text-xs font-mono text-console-text focus:outline-none focus:ring-1 focus:ring-console-accent"
-                  >
-                    <option value="IP Block">IP Block (ACL)</option>
-                    <option value="Process Termination">Process Termination</option>
-                    <option value="Credential Revocation">Credential Revocation</option>
-                    <option value="Host Isolation">Host Network Isolation</option>
-                  </select>
-                </div>
 
-                <div className="space-y-1">
-                  <label className="block font-mono text-[10px] text-console-muted uppercase tracking-wider font-bold">
-                    Trigger Policy ID
-                  </label>
-                  <input
-                    type="text"
-                    value={manualPolicy}
-                    onChange={e => setManualPolicy(e.target.value)}
-                    placeholder="POL-MANUAL-ACL-01"
-                    className="w-full p-2 bg-console-input-bg border border-console-border rounded text-xs font-mono text-console-text focus:outline-none focus:ring-1 focus:ring-console-accent"
-                  />
-                </div>
+            <form onSubmit={handleManualSubmit} className="p-5 space-y-4">
+              <div className="space-y-1">
+                <label className="block font-mono text-[10px] text-console-muted uppercase tracking-wider font-bold">Target Alert</label>
+                <select
+                  value={manualAlertId}
+                  onChange={(e) => setManualAlertId(e.target.value)}
+                  className="w-full p-2 bg-console-input-bg border border-console-border rounded text-xs font-mono text-console-text focus:outline-none focus:ring-1 focus:ring-console-accent"
+                >
+                  <option value="">Select a recent alert…</option>
+                  {recentAlerts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.predicted_class} — {a.src_ip} ({a.id.slice(0, 8)})
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-console-muted">Every action is built from a real, already-detected alert — there's no synthetic target.</p>
               </div>
 
               <div className="space-y-1">
-                <label className="block font-mono text-[10px] text-console-muted uppercase tracking-wider font-bold">
-                  Target Entity
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={manualTarget}
-                  onChange={e => setManualTarget(e.target.value)}
-                  placeholder="e.g. 192.168.10.4 or proc_malicious.exe"
+                <label className="block font-mono text-[10px] text-console-muted uppercase tracking-wider font-bold">Action Type</label>
+                <select
+                  value={manualActionType}
+                  onChange={(e) => setManualActionType(e.target.value)}
                   className="w-full p-2 bg-console-input-bg border border-console-border rounded text-xs font-mono text-console-text focus:outline-none focus:ring-1 focus:ring-console-accent"
-                />
+                >
+                  {ACTION_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {t.replace(/_/g, " ")}
+                    </option>
+                  ))}
+                </select>
               </div>
 
+              {manualError && <p className="text-xs text-console-critical font-mono">{manualError}</p>}
+
               <div className="p-3 bg-console-accent-dim border border-console-border rounded text-[11px] font-sans text-console-muted leading-relaxed">
-                <span className="text-console-positive font-bold">REVERSAL PROTOCOL:</span> All manual actions dispatched via SENTINELX register under immutable operator audit logs and are reversible instantly via rollback controls.
+                <span className="text-console-positive font-bold">AUDIT:</span> Manual actions dispatched via SENTINELX are logged to the immutable audit trail and apply immediately — the triggering operator IS the approval.
               </div>
 
               <div className="flex justify-end gap-2 pt-2 border-t border-console-border">
-                <button
-                  type="button"
-                  onClick={() => setShowManualForm(false)}
-                  className="px-4 py-1.5 rounded bg-console-bg border border-console-border text-xs font-mono font-bold uppercase text-console-muted hover:text-console-text transition-colors"
-                >
+                <button type="button" onClick={() => setShowManualForm(false)} className="px-4 py-1.5 rounded bg-console-bg border border-console-border text-xs font-mono font-bold uppercase text-console-muted hover:text-console-text transition-colors">
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 rounded bg-green-500/10 hover:bg-green-500/20 border border-console-positive text-console-positive text-xs font-mono font-bold uppercase transition-colors"
-                >
+                <button type="submit" className="px-4 py-1.5 rounded bg-green-500/10 hover:bg-green-500/20 border border-console-positive text-console-positive text-xs font-mono font-bold uppercase transition-colors">
                   Dispatch Mitigation
                 </button>
               </div>
@@ -245,25 +245,20 @@ export function Actions({ initialTargetIp, initialAlertClass, onNavigate }: Acti
         </div>
       )}
 
-      {/* Tabs */}
       <div className="flex border-b border-console-border gap-2">
         <button
           onClick={() => setActiveTab("pending")}
           className={`px-4 py-2 font-display text-xs font-bold uppercase tracking-wider border-b-2 -mb-[2px] transition-all flex items-center gap-1.5 ${
-            activeTab === "pending"
-              ? "border-console-accent text-console-text"
-              : "border-transparent text-console-muted hover:text-console-text"
+            activeTab === "pending" ? "border-console-accent text-console-text" : "border-transparent text-console-muted hover:text-console-text"
           }`}
         >
           <ShieldCheck className="w-4 h-4" />
-          Pending approvals ({actions.filter(a => a.status === "pending").length})
+          Pending approvals ({actions.filter((a) => a.status === "pending").length})
         </button>
         <button
           onClick={() => setActiveTab("all")}
           className={`px-4 py-2 font-display text-xs font-bold uppercase tracking-wider border-b-2 -mb-[2px] transition-all flex items-center gap-1.5 ${
-            activeTab === "all"
-              ? "border-console-accent text-console-text"
-              : "border-transparent text-console-muted hover:text-console-text"
+            activeTab === "all" ? "border-console-accent text-console-text" : "border-transparent text-console-muted hover:text-console-text"
           }`}
         >
           <List className="w-4 h-4" />
@@ -271,7 +266,6 @@ export function Actions({ initialTargetIp, initialAlertClass, onNavigate }: Acti
         </button>
       </div>
 
-      {/* Content display */}
       {filteredActions.length === 0 ? (
         <EmptyState
           title={`No ${activeTab === "pending" ? "Pending Approvals" : "Mitigation Actions"} Active`}
@@ -283,67 +277,61 @@ export function Actions({ initialTargetIp, initialAlertClass, onNavigate }: Acti
         />
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start" id="actions-deck">
-          {filteredActions.map(action => (
-            <JustificationPanel
-              key={action.id}
-              actionId={action.id}
-              type={action.type}
-              target={action.target}
-              riskScore={action.riskScore}
-              riskBand={action.riskBand}
-              evidence={action.evidence}
-              technique={action.technique}
-              narrative={action.narrative}
-              efm={action.efm}
-              rollbackInfo={action.rollbackInfo}
-              policy={action.policy}
-              autonomy={action.autonomy}
-              status={action.status}
-              footerActions={
-                <div className="flex w-full justify-between items-center text-xs font-mono">
-                  <span className="text-console-muted">STAGED {new Date(action.timestamp).toLocaleTimeString()}</span>
-                  
-                  <div className="flex gap-2">
-                    {action.status === "pending" && (
-                      <>
-                        <button
-                          onClick={() => {
-                            setRejectId(action.id);
-                            setRejectReason("");
-                          }}
-                          className="px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 border border-console-critical text-console-critical rounded font-bold uppercase tracking-wide cursor-pointer"
-                        >
-                          Reject Mitigation
-                        </button>
-                        <button
-                          onClick={() => setConfirmApproveId(action.id)}
-                          className="px-3 py-1.5 bg-green-500/10 hover:bg-green-500/20 border border-console-positive text-console-positive rounded font-bold uppercase tracking-wide cursor-pointer"
-                        >
-                          Approve & Apply
-                        </button>
-                      </>
-                    )}
+          {filteredActions.map((action) => {
+            const alert = alertsById[action.alert_id];
+            return (
+              <JustificationPanel
+                key={action.id}
+                alertId={action.alert_id}
+                predictedClass={action.justification_json.trigger.predicted_class}
+                confidence={action.justification_json.trigger.confidence}
+                severity={alert?.severity ?? 0}
+                status={action.status}
+                justification={action.justification_json}
+                onNavigate={onNavigate}
+                footerActions={
+                  <div className="flex w-full justify-between items-center text-xs font-mono">
+                    <span className="text-console-muted">STAGED {new Date(action.created_at).toLocaleTimeString()}</span>
 
-                    {(action.status === "applied" || action.status === "approved") && (
-                      <button
-                        onClick={() => setConfirmRollbackId(action.id)}
-                        className="px-3 py-1.5 bg-console-accent-dim hover:bg-console-accent-dim/80 border border-console-accent text-console-accent rounded font-bold uppercase tracking-wide flex items-center gap-1 cursor-pointer"
-                      >
-                        <RefreshCcw className="w-3.5 h-3.5" />
-                        Rollback
-                      </button>
-                    )}
+                    <div className="flex gap-2">
+                      {action.status === "pending" && (
+                        <>
+                          <button
+                            onClick={() => {
+                              setRejectId(action.id);
+                              setRejectReason("");
+                            }}
+                            className="px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 border border-console-critical text-console-critical rounded font-bold uppercase tracking-wide cursor-pointer"
+                          >
+                            Reject Mitigation
+                          </button>
+                          <button
+                            onClick={() => setConfirmApproveId(action.id)}
+                            className="px-3 py-1.5 bg-green-500/10 hover:bg-green-500/20 border border-console-positive text-console-positive rounded font-bold uppercase tracking-wide cursor-pointer"
+                          >
+                            Approve &amp; Apply
+                          </button>
+                        </>
+                      )}
+
+                      {action.status === "applied" && (
+                        <button
+                          onClick={() => setConfirmRollbackId(action.id)}
+                          className="px-3 py-1.5 bg-console-accent-dim hover:bg-console-accent-dim/80 border border-console-accent text-console-accent rounded font-bold uppercase tracking-wide flex items-center gap-1 cursor-pointer"
+                        >
+                          <RefreshCcw className="w-3.5 h-3.5" />
+                          Rollback
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              }
-            />
-          ))}
+                }
+              />
+            );
+          })}
         </div>
       )}
 
-      {/* CONFIRMATION DIALOGS */}
-
-      {/* Approval Confirm */}
       <ConfirmDialog
         isOpen={confirmApproveId !== null}
         title="Authorize Remediation Policy"
@@ -354,11 +342,10 @@ export function Actions({ initialTargetIp, initialAlertClass, onNavigate }: Acti
         onCancel={() => setConfirmApproveId(null)}
       />
 
-      {/* Rollback Confirm */}
       <ConfirmDialog
         isOpen={confirmRollbackId !== null}
         title="Revoke Applied Mitigation"
-        description={`This will immediately undo active security policies applied against target: ${getTargetRollbackTarget()}. Traffic and process limitations will be restored to default segment behaviors.`}
+        description={`This will immediately undo the active mitigation applied against target: ${findAction(confirmRollbackId)?.target ?? ""}.`}
         confirmText="Confirm Rollback"
         cancelText="Cancel"
         isDestructive={true}
@@ -366,11 +353,10 @@ export function Actions({ initialTargetIp, initialAlertClass, onNavigate }: Acti
         onCancel={() => setConfirmRollbackId(null)}
       />
 
-      {/* Reject Modal with Textarea Reason (C1 constraint: reason required) */}
       <ConfirmDialog
         isOpen={rejectId !== null}
         title="Reject Remediation staging"
-        description="To reject automated staged mitigation, you MUST document the operator reasoning or specify classifier hallucination for analytical audit logs."
+        description="To reject automated staged mitigation, you MUST document the operator reasoning for the audit log."
         confirmText="Reject Policy"
         cancelText="Cancel"
         isDestructive={true}
@@ -379,20 +365,17 @@ export function Actions({ initialTargetIp, initialAlertClass, onNavigate }: Acti
         confirmDisabled={!rejectReason.trim()}
       >
         <div className="space-y-1 mt-2">
-          <label className="block font-mono text-[9px] text-console-muted uppercase tracking-wider font-bold">
-            Audit Reject Reason (Required)
-          </label>
+          <label className="block font-mono text-[9px] text-console-muted uppercase tracking-wider font-bold">Audit Reject Reason (Required)</label>
           <textarea
             required
             rows={3}
             value={rejectReason}
-            onChange={e => setRejectReason(e.target.value)}
+            onChange={(e) => setRejectReason(e.target.value)}
             placeholder="e.g., False positive, source IP verified as local staging crawler host."
             className="w-full p-2 bg-console-input-bg border border-console-border rounded text-xs text-console-text placeholder-console-muted focus:outline-none focus:ring-1 focus:ring-console-critical font-sans"
           />
         </div>
       </ConfirmDialog>
-
     </div>
   );
 }
