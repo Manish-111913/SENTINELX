@@ -16,6 +16,7 @@ import { PoliciesPage } from "./components/pages/PoliciesPage";
 import { AdminPage } from "./components/pages/AdminPage";
 import { ExperimentsPage } from "./components/pages/ExperimentsPage";
 import { AuditPage } from "./components/pages/AuditPage";
+import { AdversarialLab } from "./components/pages/AdversarialLab";
 
 import { LiveDot, SafeModeIndicator } from "./components/StatusIndicator";
 
@@ -36,7 +37,8 @@ import {
   Cpu,
   Bookmark,
   Sun,
-  Moon
+  Moon,
+  FlaskConical
 } from "lucide-react";
 
 export default function App() {
@@ -146,6 +148,7 @@ export default function App() {
             "/policies": "Policies",
             "/admin": "Admin",
             "/experiments": "Experiments",
+            "/adversarial-lab": "Adversarial Lab",
             "/audit": "Audit"
           };
           if (pageMap[path]) {
@@ -206,6 +209,7 @@ export default function App() {
         "Policies": "/policies",
         "Admin": "/admin",
         "Experiments": "/experiments",
+        "Adversarial Lab": "/adversarial-lab",
         "Audit": "/audit"
       };
       if (urlMap[page]) {
@@ -216,14 +220,17 @@ export default function App() {
 
   // Restricts left sidebar items based on UserRole rules:
   // - Admin sees Dashboard, Alerts, Incidents, Actions, Explanations, Policies, Admin, Audit.
-  // - Researcher sees Dashboard, Alerts, Incidents, Actions, Explanations, Policies, Experiments, Audit.
-  // - Analyst/Viewer sees Dashboard, Alerts, Incidents, Actions, Explanations, Policies, Audit. (Experiments/Admin hidden!)
+  // - Researcher sees Dashboard, Alerts, Incidents, Actions, Explanations, Policies, Experiments, Adversarial Lab, Audit.
+  // - Analyst/Viewer sees Dashboard, Alerts, Incidents, Actions, Explanations, Policies, Audit. (Experiments/Admin/Adversarial Lab hidden!)
   const checkRoleAccess = (page: string): boolean => {
     if (!currentUser) return false;
     const role = currentUser.role;
 
     if (page === "Admin" && role !== "admin") return false;
     if (page === "Experiments" && role !== "researcher") return false;
+    // v2 W1: same researcher-only gate as Experiments — /v2/adversarial/*
+    // and /v2/defense/* are researcher(+admin)-gated server-side too.
+    if (page === "Adversarial Lab" && role !== "researcher") return false;
     return true;
   };
 
@@ -244,6 +251,7 @@ export default function App() {
     { name: "Policies", icon: Bookmark },
     { name: "Admin", icon: Users, restriction: true },
     { name: "Experiments", icon: PlayCircle, restriction: true },
+    { name: "Adversarial Lab", icon: FlaskConical, restriction: true },
     { name: "Audit", icon: FileLock2 }
   ];
 
@@ -468,6 +476,10 @@ export default function App() {
 
           {activePage === "Experiments" && (
             <ExperimentsPage />
+          )}
+
+          {activePage === "Adversarial Lab" && (
+            <AdversarialLab />
           )}
 
           {activePage === "Audit" && (

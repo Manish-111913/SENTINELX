@@ -12,6 +12,7 @@ from __future__ import annotations
 import httpx
 
 from app.config import get_settings
+from app.services.llm.base import DEFAULT_MAX_TOKENS
 
 
 class OllamaClient:
@@ -29,7 +30,9 @@ class OllamaClient:
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
-            "options": {"temperature": 0},
+            # LLM_PROMPTS.md §3: temperature 0 + a modest token cap
+            # (num_predict is Ollama's name for max_tokens).
+            "options": {"temperature": 0, "num_predict": DEFAULT_MAX_TOKENS},
             "stream": False,
         }
         if schema is not None:

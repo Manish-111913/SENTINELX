@@ -207,8 +207,17 @@ def build_justification(
     ttl_seconds: int | None,
     human_required: bool,
     db: Session,
+    rl_decision: dict | None = None,
 ) -> dict:
-    """AI_CONTRACTS.md §6 Justification Object — built BEFORE any effect (BR-1)."""
+    """AI_CONTRACTS.md §6 Justification Object — built BEFORE any effect (BR-1).
+
+    `rl_decision` (v2 W5, W5_RL_PREVENTION.md §4): when POLICY_SOURCE=rl chose
+    this action (see xpe.create_action), the real dict returned by
+    app.v2.rl.policy_service.decide — {action_type, reward_attribution,
+    uncertainty, deferred_to_human, checkpoint_version, risk_score}. None (the
+    default) reproduces the exact v1/static justification this function has
+    always built.
+    """
     return {
         "action_id": action_id,
         "alert_id": alert.id,
@@ -225,6 +234,10 @@ def build_justification(
         "policy": {
             "rule_id": policy.id if policy is not None else None,
             "autonomy": policy.autonomy if policy is not None else "suggest",
+            # v2 W5 (V2_AI_CONTRACTS.md): "static" unless POLICY_SOURCE=rl
+            # actually chose this action (create_action) or a researcher
+            # later marks one via app/v2/rl/service.py's compare endpoint.
+            "source": "rl" if rl_decision is not None else "static",
         },
         "narrative": None,
         "faithfulness": {"efm": None, "flagged": False},
@@ -234,6 +247,16 @@ def build_justification(
             "ttl_seconds": ttl_seconds,
         },
         "human": {"required": human_required, "decided_by": None, "decided_at": None},
+        # v2 W3 (V2_AI_CONTRACTS.md): always present, None until a researcher
+        # computes it via GET /v2/recourse/{alert_id} (app/v2/explain/service.py),
+        # which persists the real result back into this same key. Purely
+        # additive — v1's own justification-building control flow is untouched.
+        "recourse": None,
+        # v2 W5 (V2_AI_CONTRACTS.md): real reward-component attribution +
+        # uncertainty from policy_service.decide when RL chose this action;
+        # None (v1/static behavior) otherwise.
+        "rl_reason": rl_decision["reward_attribution"] if rl_decision is not None else None,
+        "uncertainty": rl_decision["uncertainty"] if rl_decision is not None else None,
     }
 
 
@@ -263,12 +286,33 @@ def _apply(db: Session, action: Action) -> None:
     events.emit("action_applied", _action_event_payload(action))
 
 
+def _try_rl_decision(db: Session, alert: Alert, correlation_weight: float) -> dict | None:
+    """v2 W5 (POLICY_SOURCE=rl, W5_RL_PREVENTION.md §4): advisory-turned-live
+    RL decision for the automatic pipeline. Gracefully degrades to the static
+    policy (returns None) if no checkpoint has been trained yet — the
+    automatic ingestion pipeline must never crash, or even 500 a single
+    alert, just because a researcher hasn't run POST /v2/rl/train first."""
+    from app.v2.rl import policy_service
+
+    try:
+        return policy_service.decide(db, alert, correlation_weight=correlation_weight)
+    except policy_service.PolicyServiceError:
+        return None
+
+
 def create_action(db: Session, alert: Alert, incident: Incident | None = None) -> Action:
     """Automatic pipeline step (SYSTEM_ARCHITECTURE.md §3 stages 6-9:
     correlate->risk->xpe->act|queue|suggest): builds the Justification Object
     and persists the Action before any effect (BR-1), then auto-executes only
     if the gate clears (see `_gate`). `incident` — from
-    services/correlation.py — feeds the risk score's correlation term."""
+    services/correlation.py — feeds the risk score's correlation term.
+
+    v2 W5: when settings.POLICY_SOURCE == "rl", the *choice of action_type*
+    comes from the trained RL policy instead of the static Policy table —
+    but safe mode, the approval gate, and rollback/TTL bookkeeping are all
+    still the same v1 code paths below, unconditionally. RL only ever makes
+    the outcome MORE conservative (its own uncertainty can force approval;
+    it can never skip the existing gate)."""
     settings = get_settings()
     flow = db.get(Flow, alert.flow_id)
 
@@ -280,7 +324,12 @@ def create_action(db: Session, alert: Alert, incident: Incident | None = None) -
     if incident is not None:
         incident.risk_score = max(incident.risk_score, risk_score)
 
-    if is_safe_mode(db):
+    safe_mode = is_safe_mode(db)
+    rl_decision = (
+        _try_rl_decision(db, alert, corr_weight) if settings.POLICY_SOURCE == "rl" and not safe_mode else None
+    )
+
+    if safe_mode:
         # IPS.md §8: "all actions become SUGGEST_ONLY regardless of policy" —
         # safe mode overrides the action_type itself, not just the approval gate.
         action_type = "SUGGEST_ONLY"
@@ -288,19 +337,24 @@ def create_action(db: Session, alert: Alert, incident: Incident | None = None) -
         ttl_seconds = None
         human_required, initial_status = True, "suggested"
     else:
-        action_type = _resolve_action_type(policy, forced_action_type=None)
+        forced_action_type = rl_decision["action_type"] if rl_decision is not None else None
+        action_type = _resolve_action_type(policy, forced_action_type=forced_action_type)
         reversible = (
             False if action_type in IRREVERSIBLE_ACTION_TYPES else (policy.reversible if policy else True)
         )
         ttl_seconds = settings.ROLLBACK_TTL_SECONDS if reversible else None
         human_required, initial_status = _gate(band, policy, efm=None)
+        if rl_decision is not None and rl_decision["deferred_to_human"]:
+            # W5_RL_PREVENTION.md §4: "uncertain actions defer to approval" —
+            # additive on top of _gate's existing bands, never a relaxation.
+            human_required, initial_status = True, "pending"
         if not reversible:
             # BR-4: irreversible actions always require approval regardless of autonomy.
             human_required, initial_status = True, "pending"
 
     return _persist_action(
         db, alert, flow, risk_score, band, policy, action_type, reversible, ttl_seconds,
-        human_required, initial_status, incident=incident,
+        human_required, initial_status, incident=incident, rl_decision=rl_decision,
     )
 
 
@@ -340,11 +394,12 @@ def _persist_action(
     initial_status: str,
     commit: bool = True,
     incident: Incident | None = None,
+    rl_decision: dict | None = None,
 ) -> Action:
     action_id = str(uuid.uuid4())
     justification = build_justification(
         action_id, alert, flow, risk_score, band, policy, action_type, reversible, ttl_seconds,
-        human_required, db,
+        human_required, db, rl_decision=rl_decision,
     )
     action = Action(
         id=action_id,

@@ -6,6 +6,8 @@
 import React, { useEffect, useState } from "react";
 import { api, Action, Alert, ACTION_TYPES } from "../../api";
 import { JustificationPanel } from "../JustificationPanel";
+import { RecoursePanel } from "../RecoursePanel";
+import { RLPanel } from "../RLPanel";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { EmptyState, ErrorState } from "../FeedbackStates";
 import { ShieldCheck, List, Terminal, RefreshCcw } from "lucide-react";
@@ -280,8 +282,8 @@ export function Actions({ initialAlertId, onNavigate }: ActionsProps) {
           {filteredActions.map((action) => {
             const alert = alertsById[action.alert_id];
             return (
+              <div key={action.id} className="space-y-4">
               <JustificationPanel
-                key={action.id}
                 alertId={action.alert_id}
                 predictedClass={action.justification_json.trigger.predicted_class}
                 confidence={action.justification_json.trigger.confidence}
@@ -327,6 +329,9 @@ export function Actions({ initialAlertId, onNavigate }: ActionsProps) {
                   </div>
                 }
               />
+              <RecoursePanel alertId={action.alert_id} initialRecourse={action.justification_json.recourse} />
+              <RLPanel alertId={action.alert_id} />
+              </div>
             );
           })}
         </div>

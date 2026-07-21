@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.auth.deps import get_current_user, require_role
+from app.config import get_settings
 from app.db import get_db
 from app.models import Narrative
 from app.schemas.narratives import FeedbackRequest, NarrativeListOut, NarrativeOut
@@ -43,19 +44,29 @@ def list_narratives(
 def get_narrative(
     alert_id: str,
     audience: str = Query("analyst", pattern="^(analyst|exec)$"),
+    # v2 W2 (W2_MULTIAGENT.md §4: "config flag ... so v1 and v2 explainers
+    # are directly swappable"): omitting `mode` now genuinely follows
+    # settings.EXPLAINER_MODE (default "single") rather than a hardcoded
+    # literal — old callers still get byte-identical behavior since the
+    # config default is unchanged, but this deployment's own default becomes
+    # a real, flippable A/B lever instead of decorative config.
+    mode: str | None = Query(None, pattern="^(single|multiagent)$"),
     db: Session = Depends(get_db),
     _user=Depends(get_current_user),
 ) -> Narrative:
-    narrative = (
-        db.query(Narrative)
-        .filter(Narrative.alert_id == alert_id, Narrative.audience == audience)
-        .order_by(Narrative.created_at.desc())
-        .first()
-    )
+    mode = mode or get_settings().EXPLAINER_MODE
+    query = db.query(Narrative).filter(Narrative.alert_id == alert_id, Narrative.audience == audience)
+    if mode == "single":
+        query = query.filter(
+            (Narrative.explainer_mode == "single") | (Narrative.explainer_mode.is_(None))
+        )
+    else:
+        query = query.filter(Narrative.explainer_mode == mode)
+    narrative = query.order_by(Narrative.created_at.desc()).first()
     if narrative is None:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND,
-            f"No {audience} narrative for this alert yet",
+            f"No {mode} {audience} narrative for this alert yet",
         )
     return narrative
 

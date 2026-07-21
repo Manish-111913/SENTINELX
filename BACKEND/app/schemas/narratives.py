@@ -19,6 +19,11 @@ class NarrativeOut(BaseModel):
     llm_provider: str
     model_name: str
     created_at: datetime
+    # v2 W1/W2 additive fields (V2_AI_CONTRACTS.md): absent/None on every
+    # narrative the v1 pipeline ever created.
+    attack_suspected: bool | None = None
+    explainer_mode: str | None = None
+    agent_trace_json: dict | None = None
 
 
 class FeedbackRequest(BaseModel):

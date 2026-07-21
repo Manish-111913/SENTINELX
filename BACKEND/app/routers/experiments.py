@@ -38,6 +38,41 @@ def replay(
     return ReplaySummary(**summary)
 
 
+def _compute_v2_dataset_metrics(exp: str, dataset: str) -> dict:
+    """v2 W6 (E12a-d): real per-dataset metrics.json written by
+    `train.py --dataset <dataset>` (see train.py's train_generic_v2_dataset /
+    train_adfa_v2). Checked by file existence at call time, same as
+    app/v2/data/registry.py's own availability checks — a training run that
+    happens after this deployment started is picked up immediately, no code
+    change or redeploy needed."""
+    from app.v2.data import registry as dataset_registry
+
+    if exp != "E1":
+        # E2 (perturbation)/E3 (EFM)/E4 (justification) run against whichever
+        # model is *currently* live-serving (app/services/detection.py's
+        # single ARTIFACTS_DIR) — this deployment has no mechanism to swap
+        # that per-request, so a genuine per-dataset result requires actually
+        # retraining ARTIFACTS_DIR itself and re-running the (dataset-less)
+        # v1 endpoint against it. Honest 501, not a silent fabrication.
+        raise HTTPException(
+            status.HTTP_501_NOT_IMPLEMENTED,
+            f"exp={exp} is not parameterizable by dataset in this deployment: E2/E3/E4 always "
+            "evaluate whichever model is currently live-serving at app/services/detection.py's "
+            "ARTIFACTS_DIR. Retrain that path on the target dataset and re-run without a "
+            "dataset filter to get a real per-dataset E2/E3/E4 result.",
+        )
+
+    metrics_path = ARTIFACTS_DIR / dataset / "metrics.json"
+    if not metrics_path.exists():
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            f"No {dataset_registry.DATASET_LABELS[dataset]} data/model available yet "
+            f"(expected training data at {dataset_registry.expected_path(dataset)}; once present, "
+            f"run `python train.py --dataset {dataset}` to populate this).",
+        )
+    return json.loads(metrics_path.read_text(encoding="utf-8"))
+
+
 def _compute_metrics(exp: str, db: Session) -> dict:
     if exp == "E1":
         metrics_path = ARTIFACTS_DIR / "metrics.json"
@@ -103,11 +138,19 @@ def _to_csv_response(exp: str, data: dict) -> Response:
 @router.get("/metrics")
 def get_metrics(
     exp: str = Query(...),
+    # v2 W6: every existing caller omits this and gets byte-identical
+    # behavior (real CICIDS2017 results, unchanged). Any other dataset value
+    # honestly 503s — this deployment has never trained/ingested anything
+    # else (see app/v2/data/registry.py for what's actually available).
+    dataset: str = Query("cicids", pattern="^(cicids|unsw|cic_iot|adfa)$"),
     response_format: str = Query("json", alias="format", pattern="^(json|csv)$"),
     db: Session = Depends(get_db),
     _user=Depends(require_role(*_EXPERIMENT_ROLES)),
 ):
-    data = _compute_metrics(exp, db)
+    if dataset != "cicids":
+        data = _compute_v2_dataset_metrics(exp, dataset)
+    else:
+        data = _compute_metrics(exp, db)
     if response_format == "csv":
         return _to_csv_response(exp, data)
     return data

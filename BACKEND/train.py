@@ -44,6 +44,12 @@ from app.services.preprocess import FEATURE_TRANSFORM_VERSION, clean_dataframe
 SEED = 42
 ARTIFACTS_DIR = Path(__file__).resolve().parent / "app" / "ml" / "artifacts"
 
+# v2 W6 (cross-dataset): non-CICIDS training writes to its own subfolder,
+# never ARTIFACTS_DIR itself — that path is what app/services/detection.py
+# loads for LIVE serving, and a cross-dataset research run must never
+# silently swap out the model actually answering real alerts.
+V2_DATASETS = ("unsw", "cic_iot", "adfa")
+
 
 def set_seeds(seed: int = SEED) -> None:
     random.seed(seed)
@@ -166,6 +172,135 @@ def _register_model_versions(metrics_payload: dict) -> None:
         db.commit()
     finally:
         db.close()
+
+
+def _register_v2_model_version(dataset: str, kind: str, path: Path, metrics: dict) -> None:
+    """v2 W6: same persistence as `_register_model_versions`, tagged with the
+    real dataset it was trained on (never None/"cicids" — those rows are only
+    ever written by the untouched v1 path above)."""
+    from app.db import Base, SessionLocal, engine
+    from app.models import ModelVersion
+
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        db.add(
+            ModelVersion(
+                name=f"{kind}_{dataset}_v1",
+                kind=kind,
+                path=str(path),
+                metrics_json=metrics,
+                dataset=dataset,
+            )
+        )
+        db.commit()
+    finally:
+        db.close()
+
+
+def train_generic_v2_dataset(dataset: str) -> dict:
+    """E12a (W6_CROSS_DATASET.md §5): trains the same XGBoost detector v1
+    uses, but on UNSW-NB15 / CIC-IoT-2023's own real cleaned features via the
+    matching app/v2/data/loaders/*.py loader. Writes to its own artifacts
+    subfolder — never touches ARTIFACTS_DIR (the live-serving CICIDS model).
+    Raises the loader's real DatasetNotAvailableError when the files aren't
+    present; never fabricates a substitute."""
+    set_seeds()
+    if dataset == "unsw":
+        from app.v2.data.loaders import unsw as loader
+
+        df = loader.load_and_clean()
+        label_col = loader.LABEL_COLUMN
+        df = df.drop(columns=[c for c in (loader.ATTACK_CAT_COLUMN,) if c in df.columns])
+        df[label_col] = df[label_col].map({0: "NORMAL", 1: "ATTACK"})
+    elif dataset == "cic_iot":
+        from app.v2.data.loaders import cic_iot as loader
+
+        raw = loader.load_and_clean()
+        label_col = next(c for c in raw.columns if c.lower() == "label")
+        df = raw.rename(columns={label_col: "label"})
+        label_col = "label"
+    else:
+        raise ValueError(f"train_generic_v2_dataset does not handle dataset={dataset!r}")
+
+    dataset_artifacts_dir = ARTIFACTS_DIR / dataset
+    dataset_artifacts_dir.mkdir(parents=True, exist_ok=True)
+
+    feature_names = [c for c in df.columns if c != label_col]
+    classes = sorted(df[label_col].unique().tolist())
+    x = df[feature_names].to_numpy(dtype=float)
+    label_encoder = LabelEncoder().fit(classes)
+    y = label_encoder.transform(df[label_col].to_numpy())
+
+    x_train, x_temp, y_train, y_temp = train_test_split(x, y, test_size=0.4, random_state=SEED, stratify=y)
+    x_val, x_test, y_val, y_test = train_test_split(x_temp, y_temp, test_size=0.5, random_state=SEED, stratify=y_temp)
+
+    scaler = StandardScaler().fit(x_train)
+    x_train_s, x_test_s = scaler.transform(x_train), scaler.transform(x_test)
+
+    xgb_kwargs = dict(
+        n_estimators=300,
+        max_depth=8,
+        learning_rate=0.1,
+        random_state=SEED,
+    )
+    if len(classes) > 2:
+        xgb_kwargs.update(objective="multi:softprob", num_class=len(classes), eval_metric="mlogloss")
+    else:
+        xgb_kwargs.update(objective="binary:logistic", eval_metric="logloss")
+    xgb_model = xgb.XGBClassifier(**xgb_kwargs)
+    xgb_model.fit(x_train_s, y_train)
+    xgb_pred = xgb_model.predict(x_test_s)
+    xgb_metrics = per_class_metrics(
+        label_encoder.inverse_transform(y_test), label_encoder.inverse_transform(xgb_pred), classes
+    )
+
+    metrics_payload = {
+        "dataset": dataset,
+        "feature_transform_version": f"feature_transform_{dataset}",
+        "trained_at": datetime.now(timezone.utc).isoformat(),
+        "n_train": len(x_train),
+        "n_val": len(x_val),
+        "n_test": len(x_test),
+        "classes": classes,
+        "xgboost": xgb_metrics,
+    }
+    (dataset_artifacts_dir / "metrics.json").write_text(json.dumps(metrics_payload, indent=2), encoding="utf-8")
+    with open(dataset_artifacts_dir / "xgboost.pkl", "wb") as f:
+        pickle.dump(xgb_model, f)
+
+    _register_v2_model_version(dataset, "xgboost", dataset_artifacts_dir / "xgboost.pkl", xgb_metrics)
+    print(f"[{dataset}] trained on {len(df)} rows ({len(feature_names)} features, {len(classes)} classes).")
+    print(f"[{dataset}] artifacts written to {dataset_artifacts_dir}")
+    return metrics_payload
+
+
+def train_adfa_v2() -> dict:
+    """E12d (W6_CROSS_DATASET.md §5): reproduces the base paper's exact
+    representation (TF-IDF bigrams -> chi2 top-150) and trains the same
+    binary MLP `app/v2/data/service.py::_compute_sentinelx_adfa_metrics`
+    computes on demand for the live baseline-comparison endpoint — this just
+    additionally persists the result so /experiments/metrics?dataset=adfa has
+    a real cached artifact to serve, same as the other v2 datasets."""
+    from app.v2.data import service as data_service
+
+    set_seeds()
+    dataset_artifacts_dir = ARTIFACTS_DIR / "adfa"
+    dataset_artifacts_dir.mkdir(parents=True, exist_ok=True)
+
+    metrics = data_service._compute_sentinelx_adfa_metrics()
+    metrics_payload = {
+        "dataset": "adfa",
+        "feature_transform_version": "feature_transform_adfa_tfidf_bigram_chi2_150",
+        "trained_at": datetime.now(timezone.utc).isoformat(),
+        "classes": ["NORMAL", "ATTACK"],
+        "mlp": metrics,
+    }
+    (dataset_artifacts_dir / "metrics.json").write_text(json.dumps(metrics_payload, indent=2), encoding="utf-8")
+    _register_v2_model_version("adfa", "mlp", dataset_artifacts_dir / "metrics.json", metrics)
+    print(f"[adfa] trained (TF-IDF bigram + chi2-150 + binary MLP): {metrics}")
+    print(f"[adfa] artifacts written to {dataset_artifacts_dir}")
+    return metrics_payload
 
 
 def main(data_dir: Path, benign_train_cap: int | None = None) -> None:
@@ -292,7 +427,10 @@ def main(data_dir: Path, benign_train_cap: int | None = None) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--data-dir", type=Path, required=True, help="Directory of CICIDS2017-shaped CSV/parquet files"
+        "--data-dir",
+        type=Path,
+        default=None,
+        help="Directory of CICIDS2017-shaped CSV/parquet files (required, and only used, when --dataset=cicids)",
     )
     parser.add_argument(
         "--benign-train-cap",
@@ -300,5 +438,24 @@ if __name__ == "__main__":
         default=None,
         help="Undersample BENIGN to this many rows in TRAIN only (val/test stay natural); omit to use all",
     )
+    parser.add_argument(
+        "--dataset",
+        choices=("cicids",) + V2_DATASETS,
+        default="cicids",
+        help=(
+            "v2 W6 (cross-dataset): which dataset to train on. cicids (default) is the "
+            "unchanged v1 path, requires --data-dir, and writes to the live-serving "
+            "ARTIFACTS_DIR. unsw/cic_iot/adfa read from DATASETS_ROOT via their v2 loader "
+            "and write to their own ARTIFACTS_DIR/<dataset>/ subfolder, tagging the new "
+            "model_versions row with dataset=<dataset> — never touching the live model."
+        ),
+    )
     args = parser.parse_args()
-    main(args.data_dir, benign_train_cap=args.benign_train_cap)
+    if args.dataset == "cicids":
+        if args.data_dir is None:
+            parser.error("--data-dir is required when --dataset=cicids")
+        main(args.data_dir, benign_train_cap=args.benign_train_cap)
+    elif args.dataset == "adfa":
+        train_adfa_v2()
+    else:
+        train_generic_v2_dataset(args.dataset)

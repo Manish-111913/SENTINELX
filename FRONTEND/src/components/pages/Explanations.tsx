@@ -8,9 +8,12 @@ import { api, Narrative, E3Metrics } from "../../api";
 import { DataTable, Column } from "../DataTable";
 import { EfmBadge } from "../Tags";
 import { EmptyState, ErrorState } from "../FeedbackStates";
-import { Check, ShieldAlert, Award, AlertTriangle, Eye, ThumbsUp, ThumbsDown, BarChart2 } from "lucide-react";
+import { StudyConsole } from "../StudyConsole";
+import { Check, ShieldAlert, Award, AlertTriangle, Eye, ThumbsUp, ThumbsDown, BarChart2, FlaskConical } from "lucide-react";
 
 export function Explanations() {
+  const isResearcher = api.getCurrentUser()?.role === "researcher";
+  const [activeTab, setActiveTab] = useState<"explorer" | "study">("explorer");
   const [narratives, setNarratives] = useState<Narrative[]>([]);
   const [selectedNarrative, setSelectedNarrative] = useState<Narrative | null>(null);
   const [trueTopK, setTrueTopK] = useState<string[]>([]);
@@ -154,6 +157,33 @@ export function Explanations() {
         </p>
       </div>
 
+      {isResearcher && (
+        <div className="flex border-b border-console-border gap-2" id="explanations-tabs">
+          <button
+            onClick={() => setActiveTab("explorer")}
+            className={`px-4 py-2 font-display text-xs font-bold uppercase tracking-wider border-b-2 -mb-[2px] transition-all flex items-center gap-1.5 ${
+              activeTab === "explorer" ? "border-console-accent text-console-text" : "border-transparent text-console-muted hover:text-console-text"
+            }`}
+          >
+            <Eye className="w-4 h-4" />
+            Explorer
+          </button>
+          <button
+            onClick={() => setActiveTab("study")}
+            className={`px-4 py-2 font-display text-xs font-bold uppercase tracking-wider border-b-2 -mb-[2px] transition-all flex items-center gap-1.5 ${
+              activeTab === "study" ? "border-console-accent text-console-text" : "border-transparent text-console-muted hover:text-console-text"
+            }`}
+          >
+            <FlaskConical className="w-4 h-4" />
+            Faithfulness Study
+          </button>
+        </div>
+      )}
+
+      {activeTab === "study" && isResearcher ? (
+        <StudyConsole />
+      ) : (
+      <>
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-console-panel border border-console-border rounded-md p-4 shadow-md" id="explanations-top-metrics">
         <div className="flex items-center gap-3">
           <div className="p-2.5 rounded bg-console-accent-dim border border-console-accent/20">
@@ -361,6 +391,8 @@ export function Explanations() {
             )}
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );

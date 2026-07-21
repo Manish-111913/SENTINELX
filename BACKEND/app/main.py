@@ -29,6 +29,12 @@ from app.routers import incidents as incidents_router
 from app.routers import narratives as narratives_router
 from app.routers import stream as stream_router
 from app.routers import threat_techniques as threat_techniques_router
+from app.routers import v2_adversarial as v2_adversarial_router
+from app.routers import v2_multiagent as v2_multiagent_router
+from app.routers import v2_recourse as v2_recourse_router
+from app.routers import v2_dataset as v2_dataset_router
+from app.routers import v2_rl as v2_rl_router
+from app.routers import v2_study as v2_study_router
 from app.services import rag, xpe
 from app.services.detection import artifacts_ready
 from app.services.ws_manager import manager as ws_manager
@@ -113,6 +119,12 @@ app.include_router(incidents_router.router)
 app.include_router(stream_router.router)
 app.include_router(audit_router.router)
 app.include_router(threat_techniques_router.router)
+app.include_router(v2_adversarial_router.router)
+app.include_router(v2_multiagent_router.router)
+app.include_router(v2_recourse_router.router)
+app.include_router(v2_study_router.router)
+app.include_router(v2_rl_router.router)
+app.include_router(v2_dataset_router.router)
 
 
 @app.get("/health")

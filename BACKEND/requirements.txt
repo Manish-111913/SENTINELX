@@ -23,3 +23,5 @@ websockets==14.1
 python-multipart==0.0.20
 python-dotenv==1.0.1
 pytest==8.3.4
+gymnasium==1.0.0        # W5: RL env (torch is already pulled in by sentence-transformers)
+stable-baselines3==2.4.0  # W5: DQN

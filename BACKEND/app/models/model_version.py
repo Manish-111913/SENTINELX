@@ -17,3 +17,9 @@ class ModelVersion(Base):
     trained_at: Mapped[datetime] = mapped_column(
         DateTime, default=lambda: datetime.now(timezone.utc)
     )
+    # v2 W6 (V2_AI_CONTRACTS.md): "cicids"|"unsw"|"cic_iot"|"adfa". Nullable
+    # rather than backfilled — every row train.py has ever written predates
+    # this column and is real CICIDS2017; NULL is treated as "cicids" at
+    # query time (app/v2/data/registry.py), matching the NULL-as-default
+    # pattern used for every other v2 additive column so far.
+    dataset: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)

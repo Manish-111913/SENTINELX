@@ -6,6 +6,7 @@ from __future__ import annotations
 import httpx
 
 from app.config import get_settings
+from app.services.llm.base import DEFAULT_MAX_TOKENS
 
 OPENAI_API_URL = "https://api.openai.com/v1/chat/completions"
 DEFAULT_MODEL = "gpt-4o-mini"
@@ -29,6 +30,7 @@ class OpenAIClient:
                 {"role": "user", "content": user},
             ],
             "temperature": 0,
+            "max_tokens": DEFAULT_MAX_TOKENS,
         }
         if schema is not None:
             payload["response_format"] = {"type": "json_object"}

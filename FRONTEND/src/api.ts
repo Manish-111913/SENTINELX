@@ -87,6 +87,28 @@ export interface IncidentDetail extends Incident {
   alerts: Alert[];
 }
 
+// --- v2 W5 — Explainable RL prevention (V2_AI_CONTRACTS.md W5) ---
+export interface RLReward {
+  containment: number;
+  collateral_disruption: number;
+  false_block_cost: number;
+  latency_penalty: number;
+  total: number;
+}
+
+export interface PolicyComparison {
+  alert_id: string;
+  risk_score: number;
+  risk_band: "Low" | "Medium" | "High" | "Critical";
+  static_action_type: string;
+  rl_action_type: string;
+  rl_reason: RLReward;
+  uncertainty: number;
+  deferred_to_human: boolean;
+  safe_mode_overrode_rl: boolean;
+  checkpoint_version: string;
+}
+
 export interface Justification {
   action_id: string;
   alert_id: string;
@@ -96,11 +118,33 @@ export interface Justification {
   risk_band: "Low" | "Medium" | "High" | "Critical";
   trigger: { detection_model: string; predicted_class: string; confidence: number };
   evidence: { top_features: TopFeature[]; attack_technique: string; iocs: string[] };
-  policy: { rule_id: string | null; autonomy: string };
+  policy: { rule_id: string | null; autonomy: string; source: "static" | "rl" };
   narrative: string | null;
   faithfulness: { efm: number | null; flagged: boolean };
   rollback: { reversible: boolean; restore_action: string | null; ttl_seconds: number | null };
   human: { required: boolean; decided_by: string | null; decided_at: string | null };
+  // v2 W1/W3/W5 additive fields — absent (null) on every justification v1 ever built.
+  attack_suspected?: boolean | null;
+  recourse: Recourse | null;
+  rl_reason: RLReward | null;
+  uncertainty: number | null;
+}
+
+// --- v2 W3 — Counterfactual & contrastive recourse (V2_AI_CONTRACTS.md W3) ---
+export interface CounterfactualEntry {
+  feature: string;
+  from: number;
+  to_below: number | null;
+  to_above: number | null;
+}
+
+export interface Recourse {
+  counterfactual: CounterfactualEntry[];
+  contrastive_absent: string[];
+  validity: boolean;
+  num_features_changed: number;
+  within_feasible_range: boolean;
+  note: string;
 }
 
 export type ActionStatus = "pending" | "suggested" | "applied" | "rejected" | "rolled_back";
@@ -119,6 +163,8 @@ export interface Action {
   applied_at: string | null;
 }
 
+export type ExplainerMode = "single" | "multiagent";
+
 export interface Narrative {
   id: string;
   alert_id: string;
@@ -133,6 +179,38 @@ export interface Narrative {
   llm_provider: string;
   model_name: string;
   created_at: string;
+  // v2 W1/W2 additive fields — absent (null) on every narrative the v1
+  // pipeline ever created.
+  attack_suspected: boolean | null;
+  explainer_mode: ExplainerMode | null;
+  agent_trace_json: AgentTrace | null;
+}
+
+// --- v2 W2 — Multi-agent investigation (V2_AI_CONTRACTS.md W2) ---
+export interface EvidenceBundle {
+  features: TopFeature[];
+  technique: Record<string, unknown>;
+  action: Record<string, unknown>;
+  correlated_alerts: number;
+}
+
+export interface ReasoningStep {
+  reasoning: string;
+  claimed_features: string[];
+  claimed_techniques: string[];
+}
+
+export interface CoordinatorStep {
+  narrative: string;
+  claimed_features: string[];
+  claimed_techniques: string[];
+  removed_unsupported: string[];
+}
+
+export interface AgentTrace {
+  evidence_bundle: EvidenceBundle;
+  reasoning: ReasoningStep;
+  coordinator: CoordinatorStep;
 }
 
 export interface ThreatTechnique {
@@ -228,6 +306,130 @@ export interface E6Metrics {
 export interface ReplaySummary {
   flows_processed: number;
   alerts_raised: number;
+}
+
+// --- v2 W1 — Adversarial XAI (V2_AI_CONTRACTS.md W1) ---
+export type AttackType = "scaffolding" | "evasion";
+
+export interface AttackConfig {
+  attack_type: AttackType;
+  target_alert_id: string;
+  target_model_version_id?: string;
+  params?: { defense_enabled?: boolean; k?: number };
+}
+
+export interface AttackResult {
+  attack_type: AttackType;
+  success: boolean;
+  clean_attribution: Attribution;
+  attacked_attribution: Attribution;
+  clean_efm: number;
+  attacked_efm: number;
+  efm_drop: number;
+  attack_suspected: boolean;
+  clean_narrative: string;
+  attacked_narrative: string;
+}
+
+export interface DefenseReport {
+  ensemble_agreement: number;
+  stability: number;
+  efm: number;
+  attack_suspected: boolean;
+  decision: "trust" | "flag_for_review";
+}
+
+export interface E7Metrics {
+  n: number;
+  attack_success_rate: number;
+  avg_efm_drop: number;
+  efm_auc: number | null;
+  avg_ensemble_agreement_clean: number;
+  avg_ensemble_agreement_attacked: number;
+}
+
+// --- v2 W4 — EFM validation study (V2_AI_CONTRACTS.md W4) ---
+export interface StudyStimulus {
+  id: string;
+  alert_id: string;
+  attribution_json: Attribution | Record<string, unknown>;
+  narrative: string;
+  claimed_features_json: string[];
+  efm: number;
+  ana: number;
+  pc: number;
+  hallucination_rate: number;
+  planted_low_faithfulness: boolean;
+  created_at: string;
+}
+
+export interface ExportStimulus {
+  stimulus_id: string;
+  attribution: Record<string, unknown>;
+  narrative: string;
+}
+
+export interface SensitivityAxis {
+  values: number[];
+  tau: number[];
+}
+
+export interface StudySensitivity {
+  alpha: SensitivityAxis;
+  lam: SensitivityAxis;
+  k: SensitivityAxis;
+}
+
+export interface StudyAblationAuc {
+  ana_only: number | null;
+  pc_only: number | null;
+  efm: number | null;
+}
+
+export interface StudyCorrelationPoint {
+  stimulus_id: string;
+  efm: number;
+  mean_faithfulness_rating: number;
+  n_responses: number;
+  planted_low_faithfulness: boolean;
+}
+
+export interface StudyResult {
+  n_stimuli: number;
+  n_responses: number;
+  spearman_rho: number | null;
+  p_value: number | null;
+  fleiss_kappa: number | null;
+  sensitivity: StudySensitivity;
+  ablation_auc: StudyAblationAuc;
+  points: StudyCorrelationPoint[];
+}
+
+// --- v2 W6 — Cross-dataset generalization (V2_AI_CONTRACTS.md W6) ---
+export type DatasetKey = "cicids" | "unsw" | "cic_iot" | "adfa";
+
+export interface DatasetStatus {
+  dataset: DatasetKey;
+  label: string;
+  available: boolean;
+  expected_path: string;
+}
+
+export interface BaselineMetrics {
+  accuracy: number;
+  precision: number;
+  recall: number;
+  specificity: number;
+  f1: number;
+}
+
+export interface BaselineComparison {
+  dataset: DatasetKey;
+  available: boolean;
+  sentinelx: BaselineMetrics | null;
+  gaspar_2024: BaselineMetrics | null;
+  sentinelx_adds: string[];
+  note: string;
 }
 
 export interface WSEvent {
@@ -537,9 +739,33 @@ export const api = {
    * audience has been generated yet — narration_worker only ever generates
    * "analyst" narratives in the current pipeline (BACKEND.md §5), so
    * audience="exec" will commonly 404 until that's requested some other way. */
-  getNarrative: async (alertId: string, audience: "analyst" | "exec" = "analyst"): Promise<Narrative | null> => {
+  getNarrative: async (
+    alertId: string,
+    audience: "analyst" | "exec" = "analyst",
+    mode: ExplainerMode = "single"
+  ): Promise<Narrative | null> => {
     try {
-      return await authorizedJson<Narrative>(`/narratives/${alertId}${qs({ audience })}`);
+      return await authorizedJson<Narrative>(`/narratives/${alertId}${qs({ audience, mode })}`);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) return null;
+      throw err;
+    }
+  },
+
+  // --- v2 W2 — MULTI-AGENT INVESTIGATION (researcher generates; anyone who
+  // can view the alert can view an already-generated trace) ---
+  /** Runs the real 3-agent pipeline now (Evidence -> Reasoning -> Coordinator)
+   * and persists a new, separate "multiagent" narrative for this alert. Real
+   * LLM calls x3 — can take a while; callers should show a busy state. */
+  generateMultiagentNarrative: async (alertId: string, audience: "analyst" | "exec" = "analyst"): Promise<Narrative> =>
+    authorizedJson<Narrative>(`/v2/narratives/${alertId}/multiagent`, {
+      method: "POST",
+      body: JSON.stringify({ audience }),
+    }),
+
+  getNarrativeTrace: async (alertId: string): Promise<AgentTrace | null> => {
+    try {
+      return await authorizedJson<AgentTrace>(`/v2/narratives/${alertId}/trace`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) return null;
       throw err;
@@ -609,11 +835,21 @@ export const api = {
       body: JSON.stringify({ csv_path: csvPath, model }),
     }),
 
-  getE1Metrics: async (): Promise<E1Metrics> => authorizedJson<E1Metrics>("/experiments/metrics?exp=E1"),
-  getE2Metrics: async (): Promise<E2Metrics> => authorizedJson<E2Metrics>("/experiments/metrics?exp=E2"),
-  getE3Metrics: async (): Promise<E3Metrics> => authorizedJson<E3Metrics>("/experiments/metrics?exp=E3"),
-  getE4Metrics: async (): Promise<E4Metrics> => authorizedJson<E4Metrics>("/experiments/metrics?exp=E4"),
+  getE1Metrics: async (dataset: DatasetKey = "cicids"): Promise<E1Metrics> =>
+    authorizedJson<E1Metrics>(`/experiments/metrics${qs({ exp: "E1", dataset })}`),
+  getE2Metrics: async (dataset: DatasetKey = "cicids"): Promise<E2Metrics> =>
+    authorizedJson<E2Metrics>(`/experiments/metrics${qs({ exp: "E2", dataset })}`),
+  getE3Metrics: async (dataset: DatasetKey = "cicids"): Promise<E3Metrics> =>
+    authorizedJson<E3Metrics>(`/experiments/metrics${qs({ exp: "E3", dataset })}`),
+  getE4Metrics: async (dataset: DatasetKey = "cicids"): Promise<E4Metrics> =>
+    authorizedJson<E4Metrics>(`/experiments/metrics${qs({ exp: "E4", dataset })}`),
   getE6Metrics: async (): Promise<E6Metrics> => authorizedJson<E6Metrics>("/experiments/metrics?exp=E6"),
+
+  // --- v2 W6 — CROSS-DATASET GENERALIZATION ---
+  getDatasetStatus: async (): Promise<DatasetStatus[]> => authorizedJson<DatasetStatus[]>("/v2/datasets/status"),
+
+  getBaselineComparison: async (): Promise<BaselineComparison> =>
+    authorizedJson<BaselineComparison>("/v2/datasets/baseline-comparison"),
 
   /** Triggers a browser download of the real CSV export. A plain <a href>
    * link can't attach the Bearer token, so this fetches as a blob instead. */
@@ -628,6 +864,90 @@ export const api = {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+  },
+
+  // --- v2 W1 — ADVERSARIAL LAB (researcher) ---
+  /** Real attack run against a real alert's real flow — no client-side
+   * simulation. Can take several seconds (real SHAP/LIME recompute + two
+   * real narrate+EFM passes); callers should show a busy state. */
+  runAdversarial: async (config: AttackConfig): Promise<AttackResult> =>
+    authorizedJson<AttackResult>("/v2/adversarial/run", {
+      method: "POST",
+      body: JSON.stringify(config),
+    }),
+
+  getDefenseReport: async (alertId: string): Promise<DefenseReport> =>
+    authorizedJson<DefenseReport>(`/v2/defense/report${qs({ alert_id: alertId })}`),
+
+  getE7Metrics: async (sampleSize = 5): Promise<E7Metrics> =>
+    authorizedJson<E7Metrics>(`/v2/adversarial/metrics${qs({ sample_size: sampleSize })}`),
+
+  // --- v2 W3 — RECOURSE ("what would change this") ---
+  /** Real counterfactual/contrastive search — cheap (pure ML, no LLM), open
+   * to any authenticated role. Also persists into the alert's latest
+   * action's justification_json.recourse server-side. */
+  getRecourse: async (alertId: string): Promise<Recourse> =>
+    authorizedJson<Recourse>(`/v2/recourse/${alertId}`),
+
+  // --- v2 W4 — FAITHFULNESS STUDY (researcher builds/analyzes; any
+  // authenticated user may submit a rating) ---
+  buildStimuli: async (n = 6, plantedFraction = 0.5): Promise<StudyStimulus[]> =>
+    authorizedJson<StudyStimulus[]>("/v2/study/build", {
+      method: "POST",
+      body: JSON.stringify({ n, planted_fraction: plantedFraction }),
+    }),
+
+  exportStudy: async (): Promise<ExportStimulus[]> => authorizedJson<ExportStimulus[]>("/v2/study/export"),
+
+  submitStudyResponse: async (
+    stimulusId: string,
+    participantHash: string,
+    faithfulnessRating: number,
+    trustRating: number
+  ): Promise<void> => {
+    await authorizedFetch("/v2/study/responses", {
+      method: "POST",
+      body: JSON.stringify({
+        stimulus_id: stimulusId,
+        participant_hash: participantHash,
+        faithfulness_rating: faithfulnessRating,
+        trust_rating: trustRating,
+      }),
+    });
+  },
+
+  getStudyResults: async (): Promise<StudyResult> => authorizedJson<StudyResult>("/v2/study/results"),
+
+  /** Triggers a browser download of the blind survey pack (no efm/planted
+   * ground truth) as JSON — the file a real external study would hand to
+   * participants. */
+  downloadStudyExport: async (): Promise<void> => {
+    const stimuli = await api.exportStudy();
+    const blob = new Blob([JSON.stringify(stimuli, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "sentinelx_faithfulness_survey_pack.json";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  },
+
+  // --- v2 W5 — EXPLAINABLE RL PREVENTION ---
+  /** Compare the RL policy's choice against v1's static policy for the same
+   * alert — real inference, cheap (no LLM). Also persists rl_reason/
+   * uncertainty into the alert's action justification server-side. */
+  getPolicyComparison: async (alertId: string): Promise<PolicyComparison> =>
+    authorizedJson<PolicyComparison>(`/v2/rl/compare/${alertId}`),
+
+  /** Trains a fresh DQN checkpoint (researcher). Real training, small-scale —
+   * seconds, not minutes, but still a blocking call. */
+  trainRLPolicy: async (seeds?: number[], totalTimesteps?: number): Promise<void> => {
+    await authorizedFetch("/v2/rl/train", {
+      method: "POST",
+      body: JSON.stringify({ seeds, total_timesteps: totalTimesteps }),
+    });
   },
 
   // --- AUDIT ---

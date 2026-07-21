@@ -10,7 +10,10 @@ from app.models.incident import Incident, IncidentAlert
 from app.models.model_version import ModelVersion
 from app.models.narrative import Narrative
 from app.models.policy import Policy
+from app.models.rl_checkpoint import RLCheckpoint
 from app.models.rollback import Rollback
+from app.models.study_response import StudyResponse
+from app.models.study_stimulus import StudyStimulus
 from app.models.system_setting import SystemSetting
 from app.models.threat_technique import ThreatTechnique
 from app.models.user import User
@@ -33,4 +36,7 @@ __all__ = [
     "ThreatTechnique",
     "AuditLog",
     "SystemSetting",
+    "StudyStimulus",
+    "StudyResponse",
+    "RLCheckpoint",
 ]

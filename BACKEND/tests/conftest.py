@@ -7,6 +7,11 @@ import pytest
 _tmp_dir = tempfile.mkdtemp(prefix="sentinelx_test_")
 os.environ["DATABASE_URL"] = f"sqlite:///{Path(_tmp_dir, 'test.db').as_posix()}"
 os.environ["JWT_SECRET"] = "test-secret"
+# v2 W3: ENABLE_COUNTERFACTUALS defaults to False (v1 behavior) in config.py,
+# same as the deployed docker-compose.yml turning it on for real — tests run
+# against the feature-enabled state so they exercise the real code path; the
+# flag's own off-switch is covered separately by a test that overrides this.
+os.environ.setdefault("ENABLE_COUNTERFACTUALS", "true")
 # See train.py's matching comment: must be set before the first `import
 # tensorflow` anywhere in the process, or tf_keras (pulled in transitively by
 # rag.py's sentence-transformers dependency) silently redirects tf.keras to

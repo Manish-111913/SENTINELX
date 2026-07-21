@@ -7,6 +7,8 @@ import React, { useEffect, useState } from "react";
 import { api, Alert, Action, severityBand } from "../../api";
 import { DataTable, Column } from "../DataTable";
 import { JustificationPanel } from "../JustificationPanel";
+import { AgentTracePanel } from "../AgentTracePanel";
+import { RecoursePanel } from "../RecoursePanel";
 import { SeverityTag, StatusTag } from "../Tags";
 import { EmptyState, ErrorState } from "../FeedbackStates";
 import { Filter } from "lucide-react";
@@ -258,7 +260,15 @@ export function Alerts({ initialAlertId, onNavigate }: AlertsProps) {
                 </div>
               }
             />
-          ) : (
+          ) : null}
+
+          {selectedAlert && <AgentTracePanel alertId={selectedAlert.id} />}
+
+          {selectedAlert && (
+            <RecoursePanel alertId={selectedAlert.id} initialRecourse={selectedJustification?.recourse} />
+          )}
+
+          {!selectedAlert && (
             <EmptyState
               title="No Alert Selected"
               description="Select a threat record from the chronology list to review explanation narrative justification, MITRE mappings, and perturbation details."

@@ -29,10 +29,14 @@ def _try_complete(client: LLMClient, system: str, user: str, schema: dict) -> st
     failure (AI_ENV_SETUP.md §10: "narration will fall back"), not crash the
     pipeline."""
     try:
-        return client.complete(system, user, schema)
+        raw = client.complete(system, user, schema)
     except (httpx.HTTPError, ValueError) as exc:
         logger.warning("LLM completion failed (%s): %s", client.provider_name, exc)
         return None
+    # LLM_PROMPTS.md §3: "log the raw LLM response ... (debugging + audit)" —
+    # paired with the parsed-or-fallback outcome logged in generate() below.
+    logger.info("Raw LLM response (%s/%s): %s", client.provider_name, client.model_name, raw)
+    return raw
 
 # LLM_PROMPTS.md §1 — "the EXACT prompt strings the application uses at
 # runtime" (more authoritative/detailed than AI_MODELS.md §3.3's short
@@ -230,6 +234,7 @@ def generate(
 
     fallback_used = parsed is None
     result = parsed if parsed is not None else _fallback_narrative(detection, top_features, techniques, action)
+    logger.info("Parsed narrative result (fallback_used=%s): %s", fallback_used, result)
 
     return {
         **result,

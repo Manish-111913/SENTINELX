@@ -27,6 +27,15 @@ services:
       QUEUE_BACKEND: inprocess
       EFM_THRESHOLD: "0.6"
       JWT_SECRET: ${JWT_SECRET:-changeme-dev-secret}
+      # Matches the ./DATASETS:/data:ro bind mount below — explicit here
+      # (rather than relying on config.py's matching default) since it's the
+      # one setting that legitimately differs between host and container.
+      DATASETS_ROOT: /data
+      # config.py defaults this to False (= v1 behavior, no counterfactual
+      # endpoint) for anyone deploying from scratch; this deployment turns
+      # W3's recourse feature on since it's built, tested, and already wired
+      # into the frontend (RecoursePanel.tsx).
+      ENABLE_COUNTERFACTUALS: "true"
     volumes:
       # Persist DB / trained model / RAG index across restarts.
       - backend_data:/app/data

@@ -315,3 +315,68 @@ def test_autonomous_action_auto_applies_once_narration_confirms_a_faithful_efm()
         assert approval.decided_by is None
     finally:
         db.close()
+
+
+def test_gt5_autonomous_action_with_low_efm_stays_pending_never_auto_applies():
+    """AI_GOLDEN_TESTS.md GT-5, literal scenario: an AUTONOMOUS-policy action
+    whose narrative computes a low/flagged EFM (<0.6) must never reach
+    "applied" — reconcile_after_narration's release-to-applied branch
+    requires `not flagged`, so this exercises the one prior test
+    (test_autonomous_action_auto_applies_once_narration_confirms_a_faithful_efm)
+    didn't cover: the inverse, flagged=True input to that same function."""
+    db = SessionLocal()
+    try:
+        # min_risk=0.79 deterministically beats every other DoS-Hulk policy
+        # already in the shared test DB by this point (0.6/0.75/0.78 from
+        # seed.py and the two tests above) for a real DoS-Hulk flow's risk
+        # score (~0.79, "High" band — not ambiguous).
+        db.add(
+            Policy(
+                name="test-dos-hulk-autonomous-low-efm",
+                match_class="DoS-Hulk",
+                min_risk=0.79,
+                action_type="rate_limit",
+                autonomy="autonomous",
+                reversible=True,
+                enabled=True,
+            )
+        )
+        db.commit()
+
+        flow_row = _dos_hulk_row(distinguisher="10.223.5.5")
+        response = json.dumps(
+            {
+                "narrative": "Detected due to a totally made-up signal the model never saw.",
+                "claimed_features": ["TotallyFakeFeatureNotInModel"],
+                "claimed_techniques": ["T9999"],
+            }
+        )
+        alert = ingestion.process_flow(
+            db, flow_row, model="xgboost", llm_client=_FakeLLMClient(response)
+        )
+        assert alert is not None
+
+        narrative = db.query(Narrative).filter(Narrative.alert_id == alert.id).first()
+        assert narrative is not None
+        assert narrative.efm < 0.6
+        assert narrative.flagged is True
+
+        action = (
+            db.query(Action)
+            .filter(Action.alert_id == alert.id)
+            .order_by(Action.created_at.desc())
+            .first()
+        )
+        assert action is not None
+        assert action.justification_json["policy"]["autonomy"] == "autonomous"
+        assert action.justification_json["risk_band"] == "High"
+        # GT-5: never released to "applied" — stays exactly where _gate's
+        # efm=None branch put it at create-time (human already required).
+        assert action.status == "pending"
+        assert action.justification_json["human"]["required"] is True
+
+        approval = db.query(Approval).filter(Approval.action_id == action.id).first()
+        assert approval is not None
+        assert approval.decision is None  # never auto-approved
+    finally:
+        db.close()
