@@ -1,0 +1,30 @@
+2026-08-17 18:50:31.967859: I tensorflow/core/util/port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+2026-08-17 18:50:37.754399: I tensorflow/core/util/port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+Training RL policy: seeds=[0, 1, 2], total_timesteps=4000 (REAL, unmodified app.v2.rl.train.train(), its own documented defaults).
+Phase 15 complete (EXPLORATORY).
+{
+  "0": {
+    "n_episodes": 200,
+    "mean_reward": -0.5230267891970978,
+    "std_reward": 1.04744765083012,
+    "first_10_mean": -2.600279821235365,
+    "last_10_mean": 0.0765037111671518,
+    "improved_last_vs_first_10": true
+  },
+  "1": {
+    "n_episodes": 200,
+    "mean_reward": -0.4848708270416,
+    "std_reward": 0.9894997039905954,
+    "first_10_mean": -3.0420115089006687,
+    "last_10_mean": -0.016732462115509623,
+    "improved_last_vs_first_10": true
+  },
+  "2": {
+    "n_episodes": 200,
+    "mean_reward": -0.47110103144355003,
+    "std_reward": 1.0662997995323675,
+    "first_10_mean": -3.184333044300807,
+    "last_10_mean": 0.04965521518742968,
+    "improved_last_vs_first_10": true
+  }
+}

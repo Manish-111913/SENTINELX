@@ -1,0 +1,47 @@
+Phase 10 (E4) result: {
+  "total_actions": 53,
+  "valid_justification_count": 53,
+  "valid_justification_rate": 1.0,
+  "rollback_attempts": 0,
+  "rollback_success_rate": null
+}
+Phase 11 (E6) result: {
+  "stages": {
+    "detect": {
+      "count": 62,
+      "avg_ms": 20.889993549057944,
+      "p50_ms": 2.0729000098071992,
+      "p95_ms": 3.052100000786595,
+      "max_ms": 1164.419499997166
+    },
+    "explain": {
+      "count": 53,
+      "avg_ms": 29.9244792456519,
+      "p50_ms": 29.973900003824383,
+      "p95_ms": 37.466699999640696,
+      "max_ms": 43.014700000640005
+    },
+    "correlate": {
+      "count": 53,
+      "avg_ms": 3.22674905644062,
+      "p50_ms": 3.1162999948719516,
+      "p95_ms": 4.594300000462681,
+      "max_ms": 5.005200000596233
+    },
+    "risk_xpe": {
+      "count": 53,
+      "avg_ms": 12.298779245542871,
+      "p50_ms": 12.077200008207,
+      "p95_ms": 15.279500003089197,
+      "max_ms": 19.95149999856949
+    },
+    "narrate_efm": {
+      "count": 53,
+      "avg_ms": 50305.59792830325,
+      "p50_ms": 50181.83419998968,
+      "p95_ms": 64714.98330000031,
+      "max_ms": 68124.51670000155
+    }
+  }
+}
+Phases 10+11 complete.

@@ -1,0 +1,91 @@
+﻿===== ENVIRONMENT CHECK =====
+Timestamp: 2026-08-17T18:22:20.5778958+05:30
+
+----- OS -----
+
+
+Caption        : Microsoft Windows 11 Home
+Version        : 10.0.26200
+OSArchitecture : 64-bit
+
+
+
+
+----- CPU -----
+
+
+Name                      : AMD Ryzen 7 5825U with Radeon Graphics         
+NumberOfCores             : 8
+NumberOfLogicalProcessors : 16
+MaxClockSpeed             : 2000
+
+
+
+
+----- RAM -----
+Total Physical Memory: 15.35 GB
+Free Physical Memory: 2.77 GB
+----- GPU -----
+
+
+Name          : AMD Radeon (TM) Graphics
+AdapterRAM    : 536870912
+DriverVersion : 31.0.21924.1004
+
+
+
+
+----- DISK SPACE -----
+
+
+Used : 27648880640
+Free : 182065266688
+
+
+
+
+----- Python -----
+Python 3.11.9
+Venv path: d:\IPS AND IDS\BACKEND\.venv\Scripts\python.exe
+----- Key package versions -----
+python.exe : 2026-08-17 18:25:03.301074: I tensorflow/core/util/port.cc:153] oneDNN custom operations are on. You may 
+see slightly different numerical results due to floating-point round-off errors from different computation orders. To 
+turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+At line:6 char:1
++ & $py -c "import xgboost, tensorflow, shap, lime, pandas, sklearn, nu ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (2026-08-17 18:2...ONEDNN_OPTS=0`.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+2026-08-17 18:25:04.624389: I tensorflow/core/util/port.cc:153] oneDNN custom operations are on. You may see slightly 
+different numerical results due to floating-point round-off errors from different computation orders. To turn them 
+off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+WARNING:tensorflow:From D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\tf_keras\src\losses.py:2976: The name 
+tf.losses.sparse_softmax_cross_entropy is deprecated. Please use tf.compat.v1.losses.sparse_softmax_cross_entropy 
+instead.
+
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+AttributeError: module 'lime' has no attribute '__version__'
+xgboost 2.1.3
+tensorflow 2.18.1
+shap 0.46.0
+
+----- Ollama -----
+Ollama binary: C:\Users\SRIRAMA MANISH\AppData\Local\Programs\Ollama\ollama.exe
+Ollama server: started this session, reachable at http://localhost:11434
+Configured model (BACKEND/.env OLLAMA_MODEL): llama3.1:8b
+Model present locally: YES (llama3.1:8b, 4.92GB, Q4_K_M quantization, confirmed via /api/tags)
+LLM_PROVIDER (BACKEND/.env): ollama
+ANTHROPIC_API_KEY: not set (empty)
+OPENAI_API_KEY: not checked/not in .env
+
+----- MEASURED LLM narration latency (pilot calibration run) -----
+Pilot: 5 real held-out-test rows (DoS-GoldenEye, DoS-slowloris x2, DoS-Hulk, PortScan) replayed
+through POST /experiments/replay with real Ollama (llama3.1:8b, Q4_K_M) narration.
+Result: 5 flows processed, 5 alerts raised, 269 seconds wall-clock total.
+=> ~53.8 seconds per alert (full pipeline: detect+SHAP+correlate+risk+xpe+RAG+LLM narrate+EFM),
+   on this machine (AMD Ryzen 7 5825U, 8C/16T, 15.35GB RAM, CPU-only Ollama inference, no GPU).
+This is the single dominant cost driver for all narration-dependent experiments (E3, W1, W2, W4).
+Sample sizes for those experiments were reduced from the original plan based on this measurement
+-- documented at each phase, not silently cut.

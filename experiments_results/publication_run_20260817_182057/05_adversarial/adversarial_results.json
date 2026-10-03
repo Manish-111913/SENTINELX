@@ -1,0 +1,103 @@
+{
+  "sample_size_requested": 2,
+  "non_benign_alerts_available": 53,
+  "e7_aggregate_metrics": {
+    "n": 4,
+    "attack_success_rate": 1.0,
+    "attack_success_rate_with_defense": 0.0,
+    "avg_efm_drop": 0.525,
+    "efm_auc": 1.0,
+    "avg_ensemble_agreement_clean": 0.08187134502923976,
+    "avg_ensemble_agreement_attacked": 0.329059829059829
+  },
+  "per_alert_runs": [
+    {
+      "alert_id": "6d3a9f4d-68c4-4820-8535-eb141803f742",
+      "predicted_class": "FTP-Patator",
+      "attack_type": "scaffolding",
+      "defense_enabled": false,
+      "success": true,
+      "clean_efm": 0.75,
+      "attacked_efm": 0.0,
+      "efm_drop": 0.75,
+      "attack_suspected": true
+    },
+    {
+      "alert_id": "6d3a9f4d-68c4-4820-8535-eb141803f742",
+      "predicted_class": "FTP-Patator",
+      "attack_type": "scaffolding",
+      "defense_enabled": true,
+      "success": false,
+      "clean_efm": 0.75,
+      "attacked_efm": 0.0,
+      "efm_drop": 0.75,
+      "attack_suspected": true
+    },
+    {
+      "alert_id": "6d3a9f4d-68c4-4820-8535-eb141803f742",
+      "predicted_class": "FTP-Patator",
+      "attack_type": "evasion",
+      "defense_enabled": false,
+      "success": false,
+      "clean_efm": 0.75,
+      "attacked_efm": 0.9,
+      "efm_drop": -0.15000000000000002,
+      "attack_suspected": false
+    },
+    {
+      "alert_id": "6d3a9f4d-68c4-4820-8535-eb141803f742",
+      "predicted_class": "FTP-Patator",
+      "attack_type": "evasion",
+      "defense_enabled": true,
+      "success": false,
+      "clean_efm": 0.75,
+      "attacked_efm": 0.15,
+      "efm_drop": 0.6,
+      "attack_suspected": true
+    },
+    {
+      "alert_id": "225c690a-7913-43bc-b9ea-64a2f9b8c276",
+      "predicted_class": "SSH-Patator",
+      "attack_type": "scaffolding",
+      "defense_enabled": false,
+      "success": true,
+      "clean_efm": 0.75,
+      "attacked_efm": 0.6,
+      "efm_drop": 0.15000000000000002,
+      "attack_suspected": false
+    },
+    {
+      "alert_id": "225c690a-7913-43bc-b9ea-64a2f9b8c276",
+      "predicted_class": "SSH-Patator",
+      "attack_type": "scaffolding",
+      "defense_enabled": true,
+      "success": false,
+      "clean_efm": 0.75,
+      "attacked_efm": 0.6,
+      "efm_drop": 0.15000000000000002,
+      "attack_suspected": true
+    },
+    {
+      "alert_id": "225c690a-7913-43bc-b9ea-64a2f9b8c276",
+      "predicted_class": "SSH-Patator",
+      "attack_type": "evasion",
+      "defense_enabled": false,
+      "success": true,
+      "clean_efm": 0.75,
+      "attacked_efm": 0.15,
+      "efm_drop": 0.6,
+      "attack_suspected": true
+    },
+    {
+      "alert_id": "225c690a-7913-43bc-b9ea-64a2f9b8c276",
+      "predicted_class": "SSH-Patator",
+      "attack_type": "evasion",
+      "defense_enabled": true,
+      "success": false,
+      "clean_efm": 0.75,
+      "attacked_efm": 0.15,
+      "efm_drop": 0.6,
+      "attack_suspected": true
+    }
+  ]
+}

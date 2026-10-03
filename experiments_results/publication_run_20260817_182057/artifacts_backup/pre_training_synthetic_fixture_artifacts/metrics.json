@@ -1,0 +1,149 @@
+{
+  "feature_transform_version": "v1",
+  "trained_at": "2026-08-17T12:08:15.388547+00:00",
+  "n_train": 72,
+  "n_val": 24,
+  "n_test": 24,
+  "classes": [
+    "BENIGN",
+    "DoS-Hulk",
+    "PortScan",
+    "SSH-Patator"
+  ],
+  "xgboost": {
+    "per_class": {
+      "BENIGN": {
+        "accuracy": 0.9166666666666666,
+        "precision": 0.8,
+        "recall": 1.0,
+        "specificity": 0.875,
+        "f1": 0.888888888888889,
+        "support": 8
+      },
+      "DoS-Hulk": {
+        "accuracy": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "specificity": 1.0,
+        "f1": 1.0,
+        "support": 6
+      },
+      "PortScan": {
+        "accuracy": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "specificity": 1.0,
+        "f1": 1.0,
+        "support": 5
+      },
+      "SSH-Patator": {
+        "accuracy": 0.9166666666666666,
+        "precision": 1.0,
+        "recall": 0.6,
+        "specificity": 1.0,
+        "f1": 0.7499999999999999,
+        "support": 5
+      }
+    },
+    "confusion_matrix": [
+      [
+        8,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        6,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        5,
+        0
+      ],
+      [
+        2,
+        0,
+        0,
+        3
+      ]
+    ],
+    "classes": [
+      "BENIGN",
+      "DoS-Hulk",
+      "PortScan",
+      "SSH-Patator"
+    ]
+  },
+  "mlp": {
+    "per_class": {
+      "BENIGN": {
+        "accuracy": 0.9583333333333334,
+        "precision": 1.0,
+        "recall": 0.875,
+        "specificity": 1.0,
+        "f1": 0.9333333333333333,
+        "support": 8
+      },
+      "DoS-Hulk": {
+        "accuracy": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "specificity": 1.0,
+        "f1": 1.0,
+        "support": 6
+      },
+      "PortScan": {
+        "accuracy": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "specificity": 1.0,
+        "f1": 1.0,
+        "support": 5
+      },
+      "SSH-Patator": {
+        "accuracy": 0.9583333333333334,
+        "precision": 0.8333333333333334,
+        "recall": 1.0,
+        "specificity": 0.9473684210526315,
+        "f1": 0.9090909090909091,
+        "support": 5
+      }
+    },
+    "confusion_matrix": [
+      [
+        7,
+        0,
+        0,
+        1
+      ],
+      [
+        0,
+        6,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        5,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        5
+      ]
+    ],
+    "classes": [
+      "BENIGN",
+      "DoS-Hulk",
+      "PortScan",
+      "SSH-Patator"
+    ]
+  }
+}

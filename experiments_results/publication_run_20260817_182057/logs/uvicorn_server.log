@@ -1,0 +1,241 @@
+2026-08-17 18:39:10.654931: I tensorflow/core/util/port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+2026-08-17 18:39:11.734598: I tensorflow/core/util/port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+INFO:     Started server process [25968]
+INFO:     Waiting for application startup.
+Failed to send telemetry event ClientStartEvent: capture() takes 1 positional argument but 3 were given
+WARNING:tensorflow:From D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\tf_keras\src\losses.py:2976: The name tf.losses.sparse_softmax_cross_entropy is deprecated. Please use tf.compat.v1.losses.sparse_softmax_cross_entropy instead.
+
+Transformers is only compatible with Keras 2, but you have explicitly set `TF_USE_LEGACY_KERAS` to `0`. This may result in unexpected behaviour or errors if Keras 3 objects are passed to Transformers models.
+Failed to send telemetry event ClientCreateCollectionEvent: capture() takes 1 positional argument but 3 were given
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:54829 - "GET /version HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52764 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52770 - "POST /auth/login HTTP/1.1" 200 OK
+2026-08-17 18:40:16.330254: I tensorflow/core/platform/cpu_feature_guard.cc:210] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: SSE3 SSE4.1 SSE4.2 AVX AVX2 FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+INFO:     127.0.0.1:54073 - "POST /experiments/replay HTTP/1.1" 500 Internal Server Error
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\uvicorn\protocols\http\httptools_impl.py", line 409, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\uvicorn\middleware\proxy_headers.py", line 60, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\fastapi\applications.py", line 1054, in __call__
+    await super().__call__(scope, receive, send)
+  File "D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\starlette\applications.py", line 113, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\starlette\middleware\errors.py", line 187, in __call__
+    raise exc
+  File "D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\starlette\middleware\errors.py", line 165, in __call__
+    await self.app(scope, receive, _send)
+  File "D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\starlette\middleware\cors.py", line 85, in __call__
+    await self.app(scope, receive, send)
+  File "D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\starlette\middleware\exceptions.py", line 62, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\starlette\routing.py", line 715, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\starlette\routing.py", line 735, in app
+    await route.handle(scope, receive, send)
+  File "D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\starlette\routing.py", line 288, in handle
+    await self.app(scope, receive, send)
+  File "D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\starlette\routing.py", line 76, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\starlette\routing.py", line 73, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\fastapi\routing.py", line 301, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\fastapi\routing.py", line 214, in run_endpoint_function
+    return await run_in_threadpool(dependant.call, **values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\starlette\concurrency.py", line 39, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func, *args)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\anyio\to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\anyio\_backends\_asyncio.py", line 2641, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "D:\IPS AND IDS\BACKEND\.venv\Lib\site-packages\anyio\_backends\_asyncio.py", line 1033, in run
+    result = context.run(func, *args)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\IPS AND IDS\BACKEND\app\routers\experiments.py", line 37, in replay
+    summary = run_replay(db, source, model=payload.model)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\IPS AND IDS\BACKEND\app\services\ingestion.py", line 235, in run_replay
+    alert = process_flow(db, row, model=model, llm_client=llm_client)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\IPS AND IDS\BACKEND\app\services\ingestion.py", line 168, in process_flow
+    raise RuntimeError("No model_versions row found; run train.py before ingesting flows")
+RuntimeError: No model_versions row found; run train.py before ingesting flows
+Failed to send telemetry event CollectionGetEvent: capture() takes 1 positional argument but 3 were given
+Failed to send telemetry event CollectionQueryEvent: capture() takes 1 positional argument but 3 were given
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+INFO:     127.0.0.1:63257 - "POST /experiments/replay HTTP/1.1" 200 OK
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+INFO:     127.0.0.1:51345 - "POST /experiments/replay HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56685 - "GET /experiments/metrics?exp=E2 HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:56695 - "POST /auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60756 - "GET /experiments/metrics?exp=E2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63463 - "GET /experiments/metrics?exp=E3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63468 - "GET /experiments/metrics?exp=E4 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63469 - "GET /experiments/metrics?exp=E6 HTTP/1.1" 200 OK
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+INFO:     127.0.0.1:54924 - "POST /v2/study/build HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57797 - "GET /v2/study/results HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57816 - "POST /auth/login HTTP/1.1" 200 OK
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+INFO:     127.0.0.1:55201 - "POST /auth/login HTTP/1.1" 200 OK
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Agent LLM completion failed (ollama): timed out
+Agent LLM completion failed (ollama): timed out
+Agent LLM completion failed (ollama): timed out
+Agent LLM completion failed (ollama): timed out
+Agent LLM completion failed (ollama): timed out
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Agent LLM completion failed (ollama): timed out
+Agent LLM completion failed (ollama): timed out
+Agent LLM completion failed (ollama): timed out
+Agent LLM completion failed (ollama): timed out
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Coordinator removed unsupported claims: ['Avg Bwd Segment Size']
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Agent LLM completion failed (ollama): timed out
+Agent LLM completion failed (ollama): timed out
+Agent LLM completion failed (ollama): timed out
+Agent LLM completion failed (ollama): timed out
+Coordinator removed unsupported claims: ['Avg Bwd Segment Size']
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+LLM completion failed (ollama): timed out
+LLM completion failed (ollama): timed out
+Agent LLM completion failed (ollama): timed out
+Agent LLM completion failed (ollama): timed out
+Agent LLM completion failed (ollama): timed out
+Agent LLM completion failed (ollama): timed out
+Agent LLM completion failed (ollama): timed out
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+LLM completion failed (ollama): timed out
+INFO:     127.0.0.1:59009 - "GET /v2/narratives/e8-metrics?sample_size=5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65209 - "GET /alerts?limit=200 HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:65219 - "POST /auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65222 - "GET /alerts?limit=200 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51619 - "GET /alerts?limit=5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51628 - "POST /auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51630 - "GET /alerts?limit=200 HTTP/1.1" 200 OK
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+INFO:     127.0.0.1:51631 - "POST /v2/adversarial/run HTTP/1.1" 200 OK
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+INFO:     127.0.0.1:51674 - "POST /v2/adversarial/run HTTP/1.1" 200 OK
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+INFO:     127.0.0.1:51711 - "POST /v2/adversarial/run HTTP/1.1" 200 OK
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+INFO:     127.0.0.1:65124 - "POST /v2/adversarial/run HTTP/1.1" 200 OK
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+INFO:     127.0.0.1:49671 - "POST /v2/adversarial/run HTTP/1.1" 200 OK
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+INFO:     127.0.0.1:49721 - "POST /v2/adversarial/run HTTP/1.1" 200 OK
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+INFO:     127.0.0.1:60870 - "POST /v2/adversarial/run HTTP/1.1" 200 OK
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+INFO:     127.0.0.1:60899 - "POST /v2/adversarial/run HTTP/1.1" 200 OK
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+Number of requested results 4 is greater than number of elements in index 3, updating n_results = 3
+INFO:     127.0.0.1:60932 - "GET /v2/adversarial/metrics?sample_size=2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60997 - "GET /experiments/metrics?exp=E6 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61000 - "GET /experiments/metrics?exp=E4 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61002 - "GET /experiments/metrics?exp=E6 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61008 - "GET /experiments/metrics?exp=E4 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61010 - "GET /experiments/metrics?exp=E6 HTTP/1.1" 200 OK

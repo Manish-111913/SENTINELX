@@ -1,0 +1,51 @@
+2026-08-17 18:38:27.399047: I tensorflow/core/util/port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+2026-08-17 18:38:28.339678: I tensorflow/core/util/port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+Benign-Monday-no-metadata.parquet: 458831 raw -> 458831 in-scope-label rows
+Bruteforce-Tuesday-no-metadata.parquet: 389714 raw -> 389714 in-scope-label rows
+DoS-Wednesday-no-metadata.parquet: 584991 raw -> 579752 in-scope-label rows
+Portscan-Friday-no-metadata.parquet: 119522 raw -> 119522 in-scope-label rows
+Verified row-for-row alignment: 1547819 rows, labels match exactly.
+Recovered exact held-out test-set indices: n_test=309564 (matches training run's metrics.json).
+Held-out test-set class distribution (real, never seen by the model during training):
+__canonical_label
+BENIGN           269640
+DoS-Hulk          34569
+DoS-GoldenEye      2057
+FTP-Patator        1186
+DoS-slowloris      1077
+SSH-Patator         644
+PortScan            391
+Name: count, dtype: int64
+
+Phase 5 complete.
+Wrote 270 real, held-out-test rows to: D:\IPS AND IDS\experiments_results\publication_run_20260817_182057\publication_experiments\replay_input_realtest_attackskewed.parquet
+{
+  "BENIGN": {
+    "available_in_test_split": 269640,
+    "sampled": 30
+  },
+  "DoS-GoldenEye": {
+    "available_in_test_split": 2057,
+    "sampled": 40
+  },
+  "DoS-Hulk": {
+    "available_in_test_split": 34569,
+    "sampled": 40
+  },
+  "DoS-slowloris": {
+    "available_in_test_split": 1077,
+    "sampled": 40
+  },
+  "FTP-Patator": {
+    "available_in_test_split": 1186,
+    "sampled": 40
+  },
+  "PortScan": {
+    "available_in_test_split": 391,
+    "sampled": 40
+  },
+  "SSH-Patator": {
+    "available_in_test_split": 644,
+    "sampled": 40
+  }
+}

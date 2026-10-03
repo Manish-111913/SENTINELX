@@ -1,0 +1,19 @@
+Non-BENIGN alerts available for W1: 53
+  alert=6d3a9f4d-68c4-4820-8535-eb141803f742 attack=scaffolding defense=False -> success=True efm_drop=0.75
+  alert=6d3a9f4d-68c4-4820-8535-eb141803f742 attack=scaffolding defense=True -> success=False efm_drop=0.75
+  alert=6d3a9f4d-68c4-4820-8535-eb141803f742 attack=evasion defense=False -> success=False efm_drop=-0.15000000000000002
+  alert=6d3a9f4d-68c4-4820-8535-eb141803f742 attack=evasion defense=True -> success=False efm_drop=0.6
+  alert=225c690a-7913-43bc-b9ea-64a2f9b8c276 attack=scaffolding defense=False -> success=True efm_drop=0.15000000000000002
+  alert=225c690a-7913-43bc-b9ea-64a2f9b8c276 attack=scaffolding defense=True -> success=False efm_drop=0.15000000000000002
+  alert=225c690a-7913-43bc-b9ea-64a2f9b8c276 attack=evasion defense=False -> success=True efm_drop=0.6
+  alert=225c690a-7913-43bc-b9ea-64a2f9b8c276 attack=evasion defense=True -> success=False efm_drop=0.6
+Phase 12 complete.
+{
+  "n": 4,
+  "attack_success_rate": 1.0,
+  "attack_success_rate_with_defense": 0.0,
+  "avg_efm_drop": 0.525,
+  "efm_auc": 1.0,
+  "avg_ensemble_agreement_clean": 0.08187134502923976,
+  "avg_ensemble_agreement_attacked": 0.329059829059829
+}

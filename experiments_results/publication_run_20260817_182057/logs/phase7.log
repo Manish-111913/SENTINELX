@@ -1,0 +1,44 @@
+Phase 7 complete.
+{
+  "k": 10,
+  "mode": "remove",
+  "model": "xgboost",
+  "table": [
+    {
+      "class": "DoS-GoldenEye",
+      "n": 9,
+      "flip_rate": 1.0,
+      "avg_confidence_drop": 0.004080235958099365
+    },
+    {
+      "class": "DoS-Hulk",
+      "n": 9,
+      "flip_rate": 1.0,
+      "avg_confidence_drop": 2.0954344007703992e-05
+    },
+    {
+      "class": "DoS-slowloris",
+      "n": 10,
+      "flip_rate": 1.0,
+      "avg_confidence_drop": 0.008889836072921754
+    },
+    {
+      "class": "FTP-Patator",
+      "n": 8,
+      "flip_rate": 1.0,
+      "avg_confidence_drop": 0.009340345859527588
+    },
+    {
+      "class": "PortScan",
+      "n": 9,
+      "flip_rate": 1.0,
+      "avg_confidence_drop": 0.0033764905399746364
+    },
+    {
+      "class": "SSH-Patator",
+      "n": 8,
+      "flip_rate": 1.0,
+      "avg_confidence_drop": -0.0017451941967010498
+    }
+  ]
+}

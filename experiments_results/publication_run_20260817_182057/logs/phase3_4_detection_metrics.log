@@ -1,0 +1,33 @@
+2026-08-17 18:35:15.199743: I tensorflow/core/util/port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+2026-08-17 18:35:16.489709: I tensorflow/core/util/port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+2026-08-17 18:35:24.549384: I tensorflow/core/platform/cpu_feature_guard.cc:210] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: SSE3 SSE4.1 SSE4.2 AVX AVX2 FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+Reproducing train.py's exact deterministic split (real CICIDS2017 data)...
+Split verified identical to training run: n_test=309564 matches metrics.json.
+Phase 3+4 complete.
+{
+  "xgboost": {
+    "accuracy": 0.9996220490754739,
+    "macro_precision": 0.9974515573248214,
+    "macro_recall": 0.9945495423485757,
+    "macro_f1": 0.9959886812342358,
+    "weighted_precision": 0.99962194445728,
+    "weighted_recall": 0.9996220490754739,
+    "weighted_f1": 0.9996218820768037,
+    "macro_roc_auc_ovr": 0.999992754864916,
+    "weighted_roc_auc_ovr": 0.9999931757855403,
+    "roc_auc_status": "computed (one-vs-rest, sklearn roc_auc_score)"
+  },
+  "mlp": {
+    "accuracy": 0.994808827899885,
+    "macro_precision": 0.9723772527551661,
+    "macro_recall": 0.9776457288015222,
+    "macro_f1": 0.9745179497911896,
+    "weighted_precision": 0.9948129559962821,
+    "weighted_recall": 0.994808827899885,
+    "weighted_f1": 0.9948018486393742,
+    "macro_roc_auc_ovr": 0.9996743096114761,
+    "weighted_roc_auc_ovr": 0.9997904016023611,
+    "roc_auc_status": "computed (one-vs-rest, sklearn roc_auc_score)"
+  }
+}

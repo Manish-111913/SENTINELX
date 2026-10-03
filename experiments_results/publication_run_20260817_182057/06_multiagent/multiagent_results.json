@@ -1,0 +1,12 @@
+{
+  "n": 5,
+  "mean_efm_single": 0.6799999999999999,
+  "mean_efm_multiagent": 0.32,
+  "mean_efm_delta": -0.36,
+  "mean_hallucination_rate_single": 0.0,
+  "mean_hallucination_rate_multiagent": 0.0,
+  "mean_latency_seconds_single": 110.81259999999892,
+  "mean_latency_seconds_multiagent": 304.127800000002,
+  "llm_calls_single": 1,
+  "llm_calls_multiagent": 3
+}

@@ -1,0 +1,7 @@
+Phase 1 complete.
+Total raw rows: 1,553,058
+Total retained rows: 1,547,819
+Total dropped rows: 5,239
+Dropped (out-of-scope) raw labels: ['DoS Slowhttptest', 'Heartbleed']
+Feature columns: 77
+Saved: dataset_summary.json, dataset_summary.csv, class_distribution.csv, figures/dataset_class_distribution.png

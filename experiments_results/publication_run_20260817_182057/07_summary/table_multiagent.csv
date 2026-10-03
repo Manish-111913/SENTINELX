@@ -1,0 +1,4 @@
+Metric,Single Agent,Multi-Agent,Difference
+EFM,0.6799999999999999,0.32,-0.36
+Hallucination rate,0.0,0.0,0.0
+Latency (s),110.81259999999892,304.127800000002,193.3152000000031

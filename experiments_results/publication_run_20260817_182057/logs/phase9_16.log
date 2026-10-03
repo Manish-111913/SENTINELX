@@ -1,0 +1,8 @@
+Built 10 real stimuli (target n=10, planted_fraction=0.5).
+Phase 9/16 complete.
+Ablation AUC (real, planted-vs-faithful, no human data needed): {
+  "ana_only": 0.9,
+  "pc_only": 0.7,
+  "efm": 0.92
+}
+Human correlation/kappa (requires real human responses, none collected): None None

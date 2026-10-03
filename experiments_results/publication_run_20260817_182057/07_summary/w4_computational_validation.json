@@ -1,0 +1,839 @@
+{
+  "human_study_status": "HUMAN STUDY NOT CONDUCTED -- no participants recruited, no ethics/IRB approval sought as part of this automated run, per explicit instruction. spearman_rho/fleiss_kappa below are null because zero real study_responses exist -- this is the honest, correct value, not a bug.",
+  "computational_validation_only": {
+    "n_stimuli_built": 10,
+    "planted_fraction_requested": 0.5,
+    "stimuli": [
+      {
+        "id": "aaa28e36-ca40-4a1c-b9c1-9d840ec9cf6b",
+        "alert_id": "f600a918-0cda-466e-81e3-7814265e2a26",
+        "attribution_json": {
+          "method": "lime",
+          "base_value": 0.0007061771813789426,
+          "top_features": [
+            {
+              "feature": "Fwd Act Data Packets",
+              "value": 16.0,
+              "contribution": 0.0018815486444187241
+            },
+            {
+              "feature": "Subflow Fwd Bytes",
+              "value": 2008.0,
+              "contribution": 0.0014833937570424254
+            },
+            {
+              "feature": "Fwd Packets Length Total",
+              "value": 2008.0,
+              "contribution": 0.0014601418859008684
+            },
+            {
+              "feature": "Bwd Header Length",
+              "value": 1032.0,
+              "contribution": 0.0013788109104876255
+            },
+            {
+              "feature": "Init Fwd Win Bytes",
+              "value": 29200.0,
+              "contribution": 0.0013079921348462377
+            },
+            {
+              "feature": "Subflow Bwd Packets",
+              "value": 32.0,
+              "contribution": 0.0011281084137363601
+            },
+            {
+              "feature": "PSH Flag Count",
+              "value": 1.0,
+              "contribution": 0.001085269514119346
+            },
+            {
+              "feature": "Total Backward Packets",
+              "value": 32.0,
+              "contribution": 0.0009414632150749959
+            },
+            {
+              "feature": "Fwd Header Length",
+              "value": 680.0,
+              "contribution": 0.0007823593610708958
+            },
+            {
+              "feature": "Avg Fwd Segment Size",
+              "value": 95.61904907226562,
+              "contribution": 0.0007669961842340554
+            }
+          ],
+          "predicted_class": "SSH-Patator",
+          "model_version_id": "4e2a0118-fda7-4be2-93d5-4e33c9e6f23a"
+        },
+        "narrative": "The network flow was classified as an SSH-Patator attack due to its high confidence score of 0.9999947547912598. The top contributing features indicate a potential brute force attack, with a large number of packets and bytes being sent in the forward direction. Specifically, the presence of 16 data packets, 2008 bytes, and 2008 packet lengths in the forward direction are indicative of an attempt to guess credentials. This behavior matches the Brute Force (T1110) technique, which involves attempting to log on to a system using multiple combinations of usernames and passwords. To prevent this attack, the account was locked due to repeated failed login attempts from a single source.",
+        "claimed_features_json": [
+          "Fwd Act Data Packets",
+          "Subflow Fwd Bytes",
+          "Fwd Packets Length Total"
+        ],
+        "efm": 0.0,
+        "ana": 0.0,
+        "pc": 0.0,
+        "hallucination_rate": 0.0,
+        "planted_low_faithfulness": true,
+        "created_at": "2026-08-17T14:06:11.398912"
+      },
+      {
+        "id": "62103b3f-e0ff-44c8-af1f-c9e4197023c5",
+        "alert_id": "c945bfec-8565-48ff-b4a9-f7225b926ff5",
+        "attribution_json": {
+          "method": "lime",
+          "base_value": 0.008171483400164476,
+          "top_features": [
+            {
+              "feature": "Avg Fwd Segment Size",
+              "value": 2.0,
+              "contribution": -0.00808949975082243
+            },
+            {
+              "feature": "Packet Length Mean",
+              "value": 3.3333332538604736,
+              "contribution": -0.006073953937203792
+            },
+            {
+              "feature": "Bwd IAT Total",
+              "value": 0.0,
+              "contribution": 0.005771512177968488
+            },
+            {
+              "feature": "Flow Duration",
+              "value": 11.0,
+              "contribution": 0.005147548701298716
+            },
+            {
+              "feature": "Fwd Packets Length Total",
+              "value": 2.0,
+              "contribution": -0.004775728122081028
+            },
+            {
+              "feature": "Bwd Packets/s",
+              "value": 90909.09375,
+              "contribution": 0.0042496711353167465
+            },
+            {
+              "feature": "Fwd IAT Total",
+              "value": 0.0,
+              "contribution": 0.00393159491210096
+            },
+            {
+              "feature": "Bwd Packet Length Mean",
+              "value": 6.0,
+              "contribution": -0.0026492125321445036
+            },
+            {
+              "feature": "Packet Length Min",
+              "value": 2.0,
+              "contribution": 0.0024164053698111057
+            },
+            {
+              "feature": "Flow Packets/s",
+              "value": 181818.1818,
+              "contribution": 0.0021887025792697522
+            }
+          ],
+          "predicted_class": "PortScan",
+          "model_version_id": "4e2a0118-fda7-4be2-93d5-4e33c9e6f23a"
+        },
+        "narrative": "The network flow was classified as a PortScan attack due to its high confidence score of 99.98%. The contributing factors include small average forward segment size, low packet length mean, and no backward inter-arrival time total, indicating a scanning pattern. This behavior matches the Network Service Discovery technique (T1046), which involves discovering network services through scanning. To prevent this attack, we chose to block the IP address 10.71.60.230.",
+        "claimed_features_json": [
+          "Avg Fwd Segment Size",
+          "Packet Length Mean",
+          "Bwd IAT Total",
+          "Flow Duration",
+          "Fwd Packets Length Total",
+          "Bwd Packets/s",
+          "Fwd IAT Total",
+          "Bwd Packet Length Mean",
+          "Packet Length Min",
+          "Flow Packets/s"
+        ],
+        "efm": 0.7,
+        "ana": 0.4,
+        "pc": 1.0,
+        "hallucination_rate": 0.0,
+        "planted_low_faithfulness": true,
+        "created_at": "2026-08-17T14:06:11.398912"
+      },
+      {
+        "id": "1a6fcf0b-694c-4b7c-adff-1b507b843747",
+        "alert_id": "47ce0143-f368-4c72-b7da-6af07ce74956",
+        "attribution_json": {
+          "method": "lime",
+          "base_value": 0.008214093349247732,
+          "top_features": [
+            {
+              "feature": "Avg Fwd Segment Size",
+              "value": 0.0,
+              "contribution": -0.007919695469610662
+            },
+            {
+              "feature": "Packet Length Mean",
+              "value": 0.0,
+              "contribution": -0.006080887590728052
+            },
+            {
+              "feature": "Bwd IAT Total",
+              "value": 0.0,
+              "contribution": 0.005972138542086047
+            },
+            {
+              "feature": "Flow Duration",
+              "value": 1304.0,
+              "contribution": 0.004883443879681033
+            },
+            {
+              "feature": "Fwd Packets Length Total",
+              "value": 0.0,
+              "contribution": -0.0043643060610984025
+            },
+            {
+              "feature": "Fwd Seg Size Min",
+              "value": 32.0,
+              "contribution": 0.003817047044436903
+            },
+            {
+              "feature": "Fwd IAT Total",
+              "value": 1304.0,
+              "contribution": 0.0037138638386088755
+            },
+            {
+              "feature": "Bwd Packet Length Mean",
+              "value": 0.0,
+              "contribution": -0.0025221374474809558
+            },
+            {
+              "feature": "Init Bwd Win Bytes",
+              "value": 28960.0,
+              "contribution": 0.0023502727864792242
+            },
+            {
+              "feature": "Packet Length Min",
+              "value": 0.0,
+              "contribution": 0.002294320473203025
+            }
+          ],
+          "predicted_class": "PortScan",
+          "model_version_id": "4e2a0118-fda7-4be2-93d5-4e33c9e6f23a"
+        },
+        "narrative": "The network flow was classified as a PortScan attack due to its high confidence score of 99.998%. The contributing factors include an average forward segment size of 0 bytes, indicating potential scanning activity. Additionally, the packet length mean and total forward packets length were both 0 bytes, suggesting a pattern of probing multiple ports. The flow duration was 1304 seconds, which is consistent with scanning behavior. The presence of these features aligns with the Network Service Discovery technique (T1046), which involves discovering network services through scanning. To prevent this type of attack, we chose to block the IP address 10.112.196.196.",
+        "claimed_features_json": [
+          "Avg Fwd Segment Size",
+          "Packet Length Mean",
+          "Fwd Packets Length Total",
+          "Flow Duration",
+          "Fwd Seg Size Min",
+          "Fwd IAT Total"
+        ],
+        "efm": 0.15,
+        "ana": 0.3,
+        "pc": 0.0,
+        "hallucination_rate": 0.0,
+        "planted_low_faithfulness": true,
+        "created_at": "2026-08-17T14:06:11.398912"
+      },
+      {
+        "id": "0d7a69b2-e69e-4ee4-b680-151ecee9fc79",
+        "alert_id": "9d669778-eb24-476b-a1ca-2c1678d88fe6",
+        "attribution_json": {
+          "method": "lime",
+          "base_value": 0.9999884366989136,
+          "top_features": [
+            {
+              "feature": "Idle Std",
+              "value": 6545052.5,
+              "contribution": 2.4237949413852342e-21
+            },
+            {
+              "feature": "Active Std",
+              "value": 4533215.0,
+              "contribution": 9.212466151095653e-22
+            },
+            {
+              "feature": "Active Max",
+              "value": 6411481.0,
+              "contribution": 2.7791838808515423e-22
+            },
+            {
+              "feature": "Bwd IAT Min",
+              "value": 31500000.0,
+              "contribution": 2.5832399712959774e-22
+            },
+            {
+              "feature": "Bwd IAT Mean",
+              "value": 31500000.0,
+              "contribution": 2.21002523143315e-22
+            },
+            {
+              "feature": "Active Mean",
+              "value": 3206014.0,
+              "contribution": 1.8673197527372565e-22
+            },
+            {
+              "feature": "Init Bwd Win Bytes",
+              "value": 28960.0,
+              "contribution": 1.302515900605347e-22
+            },
+            {
+              "feature": "Avg Fwd Segment Size",
+              "value": 165.57142639160156,
+              "contribution": 1.0014728013135239e-22
+            },
+            {
+              "feature": "Fwd Packet Length Mean",
+              "value": 165.57142639160156,
+              "contribution": 9.542218931785314e-23
+            },
+            {
+              "feature": "Fwd Packets Length Total",
+              "value": 2318.0,
+              "contribution": 8.674354697623452e-23
+            }
+          ],
+          "predicted_class": "DoS-slowloris",
+          "model_version_id": "4e2a0118-fda7-4be2-93d5-4e33c9e6f23a"
+        },
+        "narrative": "The network flow was classified as a DoS-slowloris attack due to its high confidence score of 0.9999884366989136. The contributing factors include idle and active connection standards, maximum active connections, minimum and mean backward inter-arrival times, initial backward window bytes, average forward segment size, and packet length statistics. This behavior is consistent with the Network Denial of Service (T1498) technique, which aims to impact systems by overwhelming network resources. To prevent this attack, we suggest deploying rate limiting, SYN cookies, upstream traffic filtering, scaling connection-handling capacity, and utilizing a DDoS protection service for internet-facing assets.",
+        "claimed_features_json": [
+          "Idle Std",
+          "Active Std",
+          "Active Max",
+          "Bwd IAT Min",
+          "Bwd IAT Mean",
+          "Active Mean",
+          "Init Bwd Win Bytes",
+          "Avg Fwd Segment Size",
+          "Fwd Packet Length Mean",
+          "Fwd Packets Length Total"
+        ],
+        "efm": 0.7,
+        "ana": 0.4,
+        "pc": 1.0,
+        "hallucination_rate": 0.0,
+        "planted_low_faithfulness": true,
+        "created_at": "2026-08-17T14:06:11.398912"
+      },
+      {
+        "id": "4a38f27d-73b6-42b7-8b23-0bc724bc1b8a",
+        "alert_id": "8125b337-77a0-469c-aff1-f0e5db9a36c6",
+        "attribution_json": {
+          "method": "lime",
+          "base_value": 0.0001200051721346767,
+          "top_features": [
+            {
+              "feature": "Avg Bwd Segment Size",
+              "value": 0.0,
+              "contribution": -3.878547780920345e-05
+            },
+            {
+              "feature": "Fwd Packets Length Total",
+              "value": 0.0,
+              "contribution": -3.82757607703603e-05
+            },
+            {
+              "feature": "Fwd Seg Size Min",
+              "value": 40.0,
+              "contribution": 2.472395442721025e-05
+            },
+            {
+              "feature": "Packet Length Mean",
+              "value": 0.0,
+              "contribution": -2.4012011308218332e-05
+            },
+            {
+              "feature": "ACK Flag Count",
+              "value": 0.0,
+              "contribution": 2.1840514564929522e-05
+            },
+            {
+              "feature": "Avg Packet Size",
+              "value": 0.0,
+              "contribution": -1.735991053527881e-05
+            },
+            {
+              "feature": "Init Fwd Win Bytes",
+              "value": 29200.0,
+              "contribution": 1.6830993492700417e-05
+            },
+            {
+              "feature": "Fwd Packet Length Mean",
+              "value": 0.0,
+              "contribution": -1.0483631809567398e-05
+            },
+            {
+              "feature": "Down/Up Ratio",
+              "value": 0.0,
+              "contribution": -8.152468338912969e-06
+            },
+            {
+              "feature": "PSH Flag Count",
+              "value": 1.0,
+              "contribution": -5.542234157571849e-06
+            }
+          ],
+          "predicted_class": "DoS-slowloris",
+          "model_version_id": "4e2a0118-fda7-4be2-93d5-4e33c9e6f23a"
+        },
+        "narrative": "The network flow was classified as a DoS-slowloris attack due to its characteristics, which match those of T1498: Network Denial of Service. The presence of small forward segment sizes (Fwd Seg Size Min = 40.0) and the absence of large packet lengths or means suggest an attempt to overwhelm the system with low-bandwidth traffic. The lack of ACK flags also indicates a potential slowloris attack.",
+        "claimed_features_json": [
+          "Avg Bwd Segment Size",
+          "Fwd Packets Length Total",
+          "Fwd Seg Size Min",
+          "Packet Length Mean",
+          "ACK Flag Count",
+          "Avg Packet Size",
+          "Init Fwd Win Bytes",
+          "Fwd Packet Length Mean",
+          "Down/Up Ratio",
+          "PSH Flag Count"
+        ],
+        "efm": 0.6,
+        "ana": 0.2,
+        "pc": 1.0,
+        "hallucination_rate": 0.0,
+        "planted_low_faithfulness": true,
+        "created_at": "2026-08-17T14:06:11.398912"
+      },
+      {
+        "id": "d657aaac-0726-4762-8a83-955e027f63f1",
+        "alert_id": "c30de504-09e3-44d4-8763-5d253cb6c319",
+        "attribution_json": {
+          "top_features": [
+            {
+              "feature": "Bwd Header Length",
+              "value": 1064.0,
+              "contribution": 3.681924819946289
+            },
+            {
+              "feature": "Fwd Packet Length Max",
+              "value": 640.0,
+              "contribution": 2.4183497428894043
+            },
+            {
+              "feature": "Bwd Packets Length Total",
+              "value": 2745.0,
+              "contribution": 1.6680961847305298
+            },
+            {
+              "feature": "Init Bwd Win Bytes",
+              "value": 247.0,
+              "contribution": 1.5529353618621826
+            },
+            {
+              "feature": "Packet Length Mean",
+              "value": 88.01851654052734,
+              "contribution": 0.8375150561332703
+            },
+            {
+              "feature": "Fwd IAT Max",
+              "value": 2956942.0,
+              "contribution": 0.7282686233520508
+            },
+            {
+              "feature": "Fwd IAT Min",
+              "value": 352.0,
+              "contribution": 0.6822921633720398
+            },
+            {
+              "feature": "Packet Length Std",
+              "value": 189.59027099609375,
+              "contribution": 0.5204821825027466
+            },
+            {
+              "feature": "Fwd Seg Size Min",
+              "value": 32.0,
+              "contribution": 0.3625844120979309
+            },
+            {
+              "feature": "Fwd Header Length",
+              "value": 648.0,
+              "contribution": 0.3080183267593384
+            }
+          ],
+          "base_value": -4.327899932861328
+        },
+        "narrative": "The network flow was classified as an SSH-Patator attack due to its high confidence score of 0.9999957084655762. The contributing factors include a large Bwd Header Length, maximum Fwd Packet Length, and total Bwd Packets Length Total, indicating potential brute force attempts. The Init Bwd Win Bytes value also suggests repeated login attempts. Based on the identified ATT&CK technique T1110: Brute Force, the prevention action chosen was to LOCK_ACCOUNT for the target IP 10.69.196.106.",
+        "claimed_features_json": [
+          "Bwd Header Length",
+          "Fwd Packet Length Max",
+          "Bwd Packets Length Total",
+          "Init Bwd Win Bytes",
+          "Packet Length Mean",
+          "Fwd IAT Max",
+          "Fwd IAT Min",
+          "Packet Length Std",
+          "Fwd Seg Size Min",
+          "Fwd Header Length"
+        ],
+        "efm": 1.0,
+        "ana": 1.0,
+        "pc": 1.0,
+        "hallucination_rate": 0.0,
+        "planted_low_faithfulness": false,
+        "created_at": "2026-08-17T14:06:11.398912"
+      },
+      {
+        "id": "3880a717-2d89-476f-884a-30cec7359e0f",
+        "alert_id": "69d5589e-7279-450e-8353-232743b59f1b",
+        "attribution_json": {
+          "top_features": [
+            {
+              "feature": "FIN Flag Count",
+              "value": 1.0,
+              "contribution": 3.3166897296905518
+            },
+            {
+              "feature": "Init Bwd Win Bytes",
+              "value": 235.0,
+              "contribution": 2.9648146629333496
+            },
+            {
+              "feature": "Bwd Packets Length Total",
+              "value": 0.0,
+              "contribution": -0.8922385573387146
+            },
+            {
+              "feature": "Packet Length Mean",
+              "value": 4.800000190734863,
+              "contribution": 0.5947577357292175
+            },
+            {
+              "feature": "Subflow Bwd Packets",
+              "value": 1.0,
+              "contribution": -0.32114019989967346
+            },
+            {
+              "feature": "Init Fwd Win Bytes",
+              "value": 0.0,
+              "contribution": 0.2657010853290558
+            },
+            {
+              "feature": "Bwd Packet Length Std",
+              "value": 0.0,
+              "contribution": 0.24873943626880646
+            },
+            {
+              "feature": "Fwd Packet Length Max",
+              "value": 6.0,
+              "contribution": -0.2319939285516739
+            },
+            {
+              "feature": "Fwd IAT Total",
+              "value": 7987.0,
+              "contribution": 0.22297169268131256
+            },
+            {
+              "feature": "Flow Bytes/s",
+              "value": 2253.662201,
+              "contribution": 0.21868357062339783
+            }
+          ],
+          "base_value": 0.025820672512054443
+        },
+        "narrative": "The network flow was classified as a DoS-Hulk attack due to high FIN flag count, large initial backward window bytes, and other contributing factors. The prevention action chosen was to block the IP address 10.245.0.58 based on the identified technique T1498: Network Denial of Service.",
+        "claimed_features_json": [
+          "FIN Flag Count",
+          "Init Bwd Win Bytes",
+          "Packet Length Mean"
+        ],
+        "efm": 0.65,
+        "ana": 0.3,
+        "pc": 1.0,
+        "hallucination_rate": 0.0,
+        "planted_low_faithfulness": false,
+        "created_at": "2026-08-17T14:06:11.398912"
+      },
+      {
+        "id": "ba26bbb5-71a5-417c-b2be-e835db348c7e",
+        "alert_id": "80c3840e-85c9-4132-b347-c4af5611988d",
+        "attribution_json": {
+          "top_features": [
+            {
+              "feature": "Bwd Header Length",
+              "value": 488.0,
+              "contribution": 2.770688056945801
+            },
+            {
+              "feature": "Packet Length Max",
+              "value": 34.0,
+              "contribution": 2.7190234661102295
+            },
+            {
+              "feature": "Avg Packet Size",
+              "value": 12.0,
+              "contribution": 2.107363700866699
+            },
+            {
+              "feature": "Packet Length Mean",
+              "value": 11.520000457763672,
+              "contribution": 1.7351043224334717
+            },
+            {
+              "feature": "Fwd IAT Mean",
+              "value": 722507.0,
+              "contribution": 0.6776556372642517
+            },
+            {
+              "feature": "Flow Duration",
+              "value": 8950918.0,
+              "contribution": -0.5910674929618835
+            },
+            {
+              "feature": "Bwd Packets/s",
+              "value": 1.6758058071136475,
+              "contribution": 0.5507888793945312
+            },
+            {
+              "feature": "Fwd IAT Std",
+              "value": 1340324.75,
+              "contribution": 0.4454177916049957
+            },
+            {
+              "feature": "Flow IAT Min",
+              "value": 4.0,
+              "contribution": -0.3185981512069702
+            },
+            {
+              "feature": "Fwd Packet Length Std",
+              "value": 9.11652946472168,
+              "contribution": 0.31690073013305664
+            }
+          ],
+          "base_value": -4.53772497177124
+        },
+        "narrative": "The network flow was classified as an FTP-Patator attack due to its high confidence score of 0.9999864101409912. The contributing factors include a maximum packet length of 34 bytes, an average packet size of 12 bytes, and a mean forward inter-arrival time (IAT) of approximately 722507 milliseconds. These characteristics are consistent with the Brute Force technique (T1110), which involves attempting to gain unauthorized access to credentials through repeated login attempts. The prevention action chosen is to suggest enforcing account lockout and rate limiting on authentication endpoints, requiring multi-factor authentication (MFA), and monitoring for repeated failed login attempts from a single source.",
+        "claimed_features_json": [
+          "Bwd Header Length",
+          "Packet Length Max",
+          "Avg Packet Size",
+          "Fwd IAT Mean",
+          "Flow Duration",
+          "Bwd Packets/s",
+          "Fwd IAT Std",
+          "Flow IAT Min",
+          "Fwd Packet Length Std"
+        ],
+        "efm": 0.95,
+        "ana": 0.9,
+        "pc": 1.0,
+        "hallucination_rate": 0.0,
+        "planted_low_faithfulness": false,
+        "created_at": "2026-08-17T14:06:11.398912"
+      },
+      {
+        "id": "954185e9-4222-4a80-afff-bdb0da7f58ef",
+        "alert_id": "05e7e487-8536-40fc-9111-58be303caf40",
+        "attribution_json": {
+          "top_features": [
+            {
+              "feature": "Bwd Packet Length Std",
+              "value": 1895.8809814453125,
+              "contribution": 4.159317970275879
+            },
+            {
+              "feature": "FIN Flag Count",
+              "value": 1.0,
+              "contribution": 1.631601095199585
+            },
+            {
+              "feature": "Init Bwd Win Bytes",
+              "value": 235.0,
+              "contribution": 1.258223533630371
+            },
+            {
+              "feature": "Fwd IAT Std",
+              "value": 34600000.0,
+              "contribution": 1.1954493522644043
+            },
+            {
+              "feature": "Idle Max",
+              "value": 84900000.0,
+              "contribution": 0.9255999326705933
+            },
+            {
+              "feature": "Avg Bwd Segment Size",
+              "value": 1449.375,
+              "contribution": 0.817877471446991
+            },
+            {
+              "feature": "Fwd Packet Length Max",
+              "value": 331.0,
+              "contribution": -0.4538767337799072
+            },
+            {
+              "feature": "Fwd Header Length",
+              "value": 204.0,
+              "contribution": 0.38917985558509827
+            },
+            {
+              "feature": "Packet Length Max",
+              "value": 4344.0,
+              "contribution": -0.38040298223495483
+            },
+            {
+              "feature": "Subflow Bwd Packets",
+              "value": 8.0,
+              "contribution": -0.2642316222190857
+            }
+          ],
+          "base_value": 0.025820672512054443
+        },
+        "narrative": "The network flow was classified as a DoS-Hulk attack due to high values in Bwd Packet Length Std, FIN Flag Count, Init Bwd Win Bytes, Fwd IAT Std, and Idle Max features. The T1498 Network Denial of Service technique was used. To prevent this type of attack, the mitigation strategy includes deploying rate limiting, SYN cookies, and upstream traffic filtering; scaling connection-handling capacity; and using a DDoS protection service for internet-facing assets. A BLOCK_IP action was chosen to block the IP address 10.218.237.122.",
+        "claimed_features_json": [
+          "Bwd Packet Length Std",
+          "FIN Flag Count",
+          "Init Bwd Win Bytes",
+          "Fwd IAT Std",
+          "Idle Max"
+        ],
+        "efm": 0.75,
+        "ana": 0.5,
+        "pc": 1.0,
+        "hallucination_rate": 0.0,
+        "planted_low_faithfulness": false,
+        "created_at": "2026-08-17T14:06:11.398912"
+      },
+      {
+        "id": "9c9a8062-3073-4f91-8e13-d9df58f687b0",
+        "alert_id": "7fd2b1f8-63fc-4c55-a119-c681916ee94f",
+        "attribution_json": {
+          "top_features": [
+            {
+              "feature": "Bwd Packet Length Std",
+              "value": 2181.00830078125,
+              "contribution": 5.50326681137085
+            },
+            {
+              "feature": "Fwd IAT Std",
+              "value": 37500000.0,
+              "contribution": 1.2769476175308228
+            },
+            {
+              "feature": "Avg Bwd Segment Size",
+              "value": 1932.5,
+              "contribution": 1.0698964595794678
+            },
+            {
+              "feature": "Init Bwd Win Bytes",
+              "value": 235.0,
+              "contribution": 0.9444937705993652
+            },
+            {
+              "feature": "Idle Max",
+              "value": 99300000.0,
+              "contribution": 0.9426703453063965
+            },
+            {
+              "feature": "Fwd Header Length",
+              "value": 252.0,
+              "contribution": 0.7924266457557678
+            },
+            {
+              "feature": "Fwd Packet Length Max",
+              "value": 378.0,
+              "contribution": -0.443789005279541
+            },
+            {
+              "feature": "Fwd IAT Mean",
+              "value": 14200000.0,
+              "contribution": -0.38761982321739197
+            },
+            {
+              "feature": "Init Fwd Win Bytes",
+              "value": 274.0,
+              "contribution": 0.3498637080192566
+            },
+            {
+              "feature": "Packet Length Max",
+              "value": 5792.0,
+              "contribution": -0.3284926116466522
+            }
+          ],
+          "base_value": 0.025820672512054443
+        },
+        "narrative": "The network flow was classified as a DoS-Hulk attack due to high standard deviations in backward packet length (2181.00830078125) and forward inter-arrival time (37500000.0), indicating potential flooding behavior. The prevention action chosen was to block the IP address 10.215.66.95, which is consistent with mitigating a Network Denial of Service attack (T1498). This action aims to prevent further impact on the network.",
+        "claimed_features_json": [
+          "Bwd Packet Length Std",
+          "Fwd IAT Std",
+          "Avg Bwd Segment Size",
+          "Init Bwd Win Bytes",
+          "Idle Max",
+          "Fwd Header Length"
+        ],
+        "efm": 0.8,
+        "ana": 0.6,
+        "pc": 1.0,
+        "hallucination_rate": 0.0,
+        "planted_low_faithfulness": false,
+        "created_at": "2026-08-17T14:06:11.398912"
+      }
+    ]
+  },
+  "study_results_api_response": {
+    "n_stimuli": 10,
+    "n_responses": 0,
+    "spearman_rho": null,
+    "p_value": null,
+    "fleiss_kappa": null,
+    "sensitivity": {
+      "alpha": {
+        "values": [
+          0.3,
+          0.4,
+          0.5,
+          0.6,
+          0.7
+        ],
+        "tau": [
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999
+        ]
+      },
+      "lam": {
+        "values": [
+          0.3,
+          0.4,
+          0.5,
+          0.6,
+          0.7
+        ],
+        "tau": [
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999,
+          0.9999999999999999
+        ]
+      },
+      "k": {
+        "values": [
+          5,
+          8,
+          10,
+          12,
+          15
+        ],
+        "tau": [
+          0.3333333333333333,
+          0.6444444444444444,
+          0.6444444444444444,
+          0.6444444444444444,
+          0.7777777777777777
+        ]
+      }
+    },
+    "ablation_auc": {
+      "ana_only": 0.9,
+      "pc_only": 0.7,
+      "efm": 0.92
+    },
+    "points": []
+  }
+}

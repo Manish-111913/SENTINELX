@@ -1,0 +1,9 @@
+alert_id,predicted_class,attack_type,defense_enabled,success,clean_efm,attacked_efm,efm_drop,attack_suspected
+6d3a9f4d-68c4-4820-8535-eb141803f742,FTP-Patator,scaffolding,False,True,0.75,0.0,0.75,True
+6d3a9f4d-68c4-4820-8535-eb141803f742,FTP-Patator,scaffolding,True,False,0.75,0.0,0.75,True
+6d3a9f4d-68c4-4820-8535-eb141803f742,FTP-Patator,evasion,False,False,0.75,0.9,-0.15000000000000002,False
+6d3a9f4d-68c4-4820-8535-eb141803f742,FTP-Patator,evasion,True,False,0.75,0.15,0.6,True
+225c690a-7913-43bc-b9ea-64a2f9b8c276,SSH-Patator,scaffolding,False,True,0.75,0.6,0.15000000000000002,False
+225c690a-7913-43bc-b9ea-64a2f9b8c276,SSH-Patator,scaffolding,True,False,0.75,0.6,0.15000000000000002,True
+225c690a-7913-43bc-b9ea-64a2f9b8c276,SSH-Patator,evasion,False,True,0.75,0.15,0.6,True
+225c690a-7913-43bc-b9ea-64a2f9b8c276,SSH-Patator,evasion,True,False,0.75,0.15,0.6,True

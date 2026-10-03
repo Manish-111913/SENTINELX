@@ -1,0 +1,5 @@
+file,size_bytes,n_rows_raw,n_cols_raw,n_rows_after_clean,n_rows_dropped,n_missing_after_coercion,n_infinite,n_duplicate_rows_raw
+Benign-Monday-no-metadata.parquet,56765918,458831,78,458831,0,0,0,0
+Bruteforce-Tuesday-no-metadata.parquet,46140640,389714,78,389714,0,0,0,0
+DoS-Wednesday-no-metadata.parquet,68198756,584991,78,579752,5239,0,0,0
+Portscan-Friday-no-metadata.parquet,13594122,119522,78,119522,0,0,0,0

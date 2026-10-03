@@ -1,0 +1,66 @@
+{
+  "purpose": "Real, held-out-test-set-only, stratified, attack-skewed subsample for narration-dependent experiments (E3/EFM, W1 adversarial, W2 multiagent, W4 study). Drawn EXCLUSIVELY from rows in the exact test partition train.py evaluated on (verified by index-based reconstruction, not re-derived independently) -- guarantees zero train/test overlap between the detector's reported accuracy and the flows used for downstream explanation experiments.",
+  "source_files": [
+    "Benign-Monday-no-metadata.parquet",
+    "Bruteforce-Tuesday-no-metadata.parquet",
+    "DoS-Wednesday-no-metadata.parquet",
+    "Portscan-Friday-no-metadata.parquet"
+  ],
+  "sampling_method": "Reconstructed train.py's exact 60/20/20 stratified split (seed=42) with index tracking, isolated the test partition, then per class: min(cap, available_in_test) rows drawn via numpy Generator.choice without replacement (sampling seed=42), then shuffled.",
+  "per_class_cap_nonbenign": 40,
+  "benign_sample": 30,
+  "sampling_seed": 42,
+  "held_out_test_set_size": 309564,
+  "held_out_test_class_distribution": {
+    "BENIGN": 269640,
+    "DoS-Hulk": 34569,
+    "DoS-GoldenEye": 2057,
+    "FTP-Patator": 1186,
+    "DoS-slowloris": 1077,
+    "SSH-Patator": 644,
+    "PortScan": 391
+  },
+  "sampling_log": {
+    "BENIGN": {
+      "available_in_test_split": 269640,
+      "sampled": 30
+    },
+    "DoS-GoldenEye": {
+      "available_in_test_split": 2057,
+      "sampled": 40
+    },
+    "DoS-Hulk": {
+      "available_in_test_split": 34569,
+      "sampled": 40
+    },
+    "DoS-slowloris": {
+      "available_in_test_split": 1077,
+      "sampled": 40
+    },
+    "FTP-Patator": {
+      "available_in_test_split": 1186,
+      "sampled": 40
+    },
+    "PortScan": {
+      "available_in_test_split": 391,
+      "sampled": 40
+    },
+    "SSH-Patator": {
+      "available_in_test_split": 644,
+      "sampled": 40
+    }
+  },
+  "final_subsample_size": 270,
+  "final_subsample_class_distribution": {
+    "DoS-GoldenEye": 40,
+    "DoS-slowloris": 40,
+    "DoS-Hulk": 40,
+    "PortScan": 40,
+    "FTP-Patator": 40,
+    "SSH-Patator": 40,
+    "BENIGN": 30
+  },
+  "output_file": "D:\\IPS AND IDS\\experiments_results\\publication_run_20260817_182057\\publication_experiments\\replay_input_realtest_attackskewed.parquet",
+  "note_on_dedup": "SENTINELX's replay dedup only collapses repeat alerts with the SAME (synthetic src_ip, predicted_class) within a 5-minute wall-clock window. Since this dataset has zero duplicate feature-value rows (Phase 1 audit) and each row's synthetic IP is derived from a hash of its own feature values, essentially every row here will get a distinct synthetic IP -- so close to 1 alert is expected per row that clears its per-class detection threshold, not fewer.",
+  "note_on_benign_alerts": "BENIGN predictions never raise an alert in SENTINELX (no threshold is defined for BENIGN in app/services/detection.py's DEFAULT_THRESHOLDS) -- the BENIGN rows included here can only contribute an alert if the (real, trained) model MISCLASSIFIES them as a non-BENIGN class, which is itself a genuine, informative real-world data point (a false positive), not wasted rows."
+}
