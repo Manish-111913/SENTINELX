@@ -32,6 +32,7 @@ export function Actions({ initialAlertId, onNavigate }: ActionsProps) {
   const [manualAlertId, setManualAlertId] = useState(initialAlertId || "");
   const [manualActionType, setManualActionType] = useState<string>(ACTION_TYPES[0]);
   const [manualError, setManualError] = useState<string | null>(null);
+  const [manualSubmitting, setManualSubmitting] = useState(false);
 
   const [confirmApproveId, setConfirmApproveId] = useState<string | null>(null);
   const [rejectId, setRejectId] = useState<string | null>(null);
@@ -121,6 +122,8 @@ export function Actions({ initialAlertId, onNavigate }: ActionsProps) {
       setManualError("Select an alert to trigger this action against.");
       return;
     }
+    if (manualSubmitting) return;
+    setManualSubmitting(true);
     try {
       const action = await api.createManualAction(manualAlertId, manualActionType);
       setActions((prev) => [action, ...prev]);
@@ -131,6 +134,8 @@ export function Actions({ initialAlertId, onNavigate }: ActionsProps) {
       setManualError(null);
     } catch (err: any) {
       setManualError(err.message || "Couldn't dispatch manual action.");
+    } finally {
+      setManualSubmitting(false);
     }
   };
 
@@ -238,8 +243,12 @@ export function Actions({ initialAlertId, onNavigate }: ActionsProps) {
                 <button type="button" onClick={() => setShowManualForm(false)} className="px-4 py-1.5 rounded bg-console-bg border border-console-border text-xs font-mono font-bold uppercase text-console-muted hover:text-console-text transition-colors">
                   Cancel
                 </button>
-                <button type="submit" className="px-4 py-1.5 rounded bg-green-500/10 hover:bg-green-500/20 border border-console-positive text-console-positive text-xs font-mono font-bold uppercase transition-colors">
-                  Dispatch Mitigation
+                <button
+                  type="submit"
+                  disabled={manualSubmitting}
+                  className="px-4 py-1.5 rounded bg-green-500/10 hover:bg-green-500/20 border border-console-positive text-console-positive text-xs font-mono font-bold uppercase transition-colors disabled:opacity-50 disabled:cursor-wait"
+                >
+                  {manualSubmitting ? "Dispatching…" : "Dispatch Mitigation"}
                 </button>
               </div>
             </form>

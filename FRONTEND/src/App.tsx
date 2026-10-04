@@ -41,12 +41,26 @@ import {
   FlaskConical
 } from "lucide-react";
 
+const PATH_TO_PAGE: Record<string, string> = {
+  "/dashboard": "Dashboard",
+  "/alerts": "Alerts",
+  "/incidents": "Incidents",
+  "/actions": "Actions & Approvals",
+  "/explanations": "Explanations",
+  "/policies": "Policies",
+  "/admin": "Admin",
+  "/experiments": "Experiments",
+  "/adversarial-lab": "Adversarial Lab",
+  "/audit": "Audit"
+};
+
 export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [activePage, setActivePage] = useState<string>(() => {
     const user = api.getCurrentUser();
     if (user) {
-      return "Dashboard";
+      // Honor the URL on reload/deep link instead of always landing on Dashboard.
+      return PATH_TO_PAGE[window.location.pathname] || "Dashboard";
     }
     const path = window.location.pathname;
     if (path === "/login") {
@@ -138,22 +152,8 @@ export default function App() {
       if (user) {
         if (path === "/" || path === "/login") {
           setActivePage("Dashboard");
-        } else {
-          const pageMap: Record<string, string> = {
-            "/dashboard": "Dashboard",
-            "/alerts": "Alerts",
-            "/incidents": "Incidents",
-            "/actions": "Actions & Approvals",
-            "/explanations": "Explanations",
-            "/policies": "Policies",
-            "/admin": "Admin",
-            "/experiments": "Experiments",
-            "/adversarial-lab": "Adversarial Lab",
-            "/audit": "Audit"
-          };
-          if (pageMap[path]) {
-            setActivePage(pageMap[path]);
-          }
+        } else if (PATH_TO_PAGE[path]) {
+          setActivePage(PATH_TO_PAGE[path]);
         }
       } else {
         if (path === "/login") {

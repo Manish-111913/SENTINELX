@@ -40,7 +40,7 @@ def list_narratives(
     return NarrativeListOut(total=total, items=items)
 
 
-@router.get("/{alert_id}", response_model=NarrativeOut)
+@router.get("/{alert_id}", response_model=NarrativeOut | None)
 def get_narrative(
     alert_id: str,
     audience: str = Query("analyst", pattern="^(analyst|exec)$"),
@@ -51,9 +51,12 @@ def get_narrative(
     # config default is unchanged, but this deployment's own default becomes
     # a real, flippable A/B lever instead of decorative config.
     mode: str | None = Query(None, pattern="^(single|multiagent)$"),
+    # Opt-in for the dashboard, which polls alerts that may not have a
+    # narrative yet: return 200 null instead of 404. Default stays 404.
+    missing_ok: bool = Query(False),
     db: Session = Depends(get_db),
     _user=Depends(get_current_user),
-) -> Narrative:
+) -> Narrative | None:
     mode = mode or get_settings().EXPLAINER_MODE
     query = db.query(Narrative).filter(Narrative.alert_id == alert_id, Narrative.audience == audience)
     if mode == "single":
@@ -64,6 +67,8 @@ def get_narrative(
         query = query.filter(Narrative.explainer_mode == mode)
     narrative = query.order_by(Narrative.created_at.desc()).first()
     if narrative is None:
+        if missing_ok:
+            return None
         raise HTTPException(
             status.HTTP_404_NOT_FOUND,
             f"No {mode} {audience} narrative for this alert yet",

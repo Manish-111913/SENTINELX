@@ -1,17 +1,20 @@
 """Prevention/XPE endpoints (BACKEND.md §4, IPS.md §3)."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+import logging
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.auth.deps import get_current_user, require_role
-from app.db import get_db
+from app.db import SessionLocal, get_db
 from app.models import Action, Alert
 from app.schemas.actions import ActionListOut, ActionOut, ManualActionRequest, RejectRequest
 from app.services import xpe
 from app.workers import narration_worker
 
 router = APIRouter(prefix="/actions", tags=["actions"])
+logger = logging.getLogger(__name__)
 
 # analyst+ per BACKEND.md §4 (approve/reject/rollback/manual are all "(analyst+)").
 _ANALYST_ROLES = ("analyst", "admin")
@@ -89,9 +92,25 @@ def rollback_action(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
 
+def _narrate_manual_action(alert_id: str, action_id: str) -> None:
+    # Runs after the response is sent, on its own session (the request's is
+    # closed by then). The UI picks up the result via the WS narrative_ready event.
+    db = SessionLocal()
+    try:
+        alert = db.get(Alert, alert_id)
+        action = db.get(Action, action_id)
+        if alert is not None and action is not None:
+            narration_worker.process_alert(db, alert, action=action)
+    except Exception:
+        logger.exception("Background narration failed for action %s", action_id)
+    finally:
+        db.close()
+
+
 @router.post("/manual", response_model=ActionOut)
 def manual_action(
     payload: ManualActionRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     user=Depends(require_role(*_ANALYST_ROLES)),
 ) -> Action:
@@ -99,6 +118,7 @@ def manual_action(
     if alert is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Alert not found")
     action = xpe.create_manual_action(db, alert, payload.action_type, decided_by=user.id)
-    narration_worker.process_alert(db, alert, action=action)
-    db.refresh(action)
+    # Narration (RAG + local LLM + EFM) takes minutes on CPU; doing it inline
+    # left the dispatch button hanging with no response.
+    background_tasks.add_task(_narrate_manual_action, alert.id, action.id)
     return action

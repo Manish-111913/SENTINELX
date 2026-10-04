@@ -116,9 +116,9 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
         </div>
 
         <div className="flex items-center gap-6">
-          <a 
-            href="https://github.com/manishcse2006/sentinelx" 
-            target="_blank" 
+          <a
+            href="https://drive.google.com/file/d/1TKY0l_ODkE7LNzj_vsOLRrsZxQkdmUM2/view?usp=sharing"
+            target="_blank"
             referrerPolicy="no-referrer"
             className="text-xs font-mono font-medium text-console-muted hover:text-console-text uppercase tracking-wider transition-colors flex items-center gap-1.5"
             id="nav-paper-link"
@@ -389,7 +389,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
 
           <div className="flex flex-wrap items-center justify-center gap-6 font-mono">
             <a href="https://github.com/manishcse2006/sentinelx" target="_blank" referrerPolicy="no-referrer" className="hover:text-console-text transition-colors">README</a>
-            <a href="https://github.com/manishcse2006/sentinelx" target="_blank" referrerPolicy="no-referrer" className="hover:text-console-text transition-colors">Paper PDF</a>
+            <a href="https://drive.google.com/file/d/1TKY0l_ODkE7LNzj_vsOLRrsZxQkdmUM2/view?usp=sharing" target="_blank" referrerPolicy="no-referrer" className="hover:text-console-text transition-colors">Paper PDF</a>
             <a href="https://github.com/manishcse2006/sentinelx" target="_blank" referrerPolicy="no-referrer" className="hover:text-console-text transition-colors">Repository</a>
           </div>
 

@@ -529,18 +529,45 @@ async function rawFetch(path: string, init: RequestInit = {}): Promise<Response>
   return fetch(`${apiBaseUrl}${path}`, init);
 }
 
-async function tryRefresh(): Promise<boolean> {
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) return false;
-  const response = await rawFetch("/auth/refresh", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refresh_token: refreshToken }),
+// Single-flight: a page fires several requests at once, and without this each
+// one that hit an expired token would start its own /auth/refresh.
+let refreshInFlight: Promise<boolean> | null = null;
+
+function tryRefresh(): Promise<boolean> {
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (async () => {
+    const refreshToken = getRefreshToken();
+    if (!refreshToken) return false;
+    const response = await rawFetch("/auth/refresh", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    });
+    if (!response.ok) return false;
+    const data = await response.json();
+    storeTokens(data.access_token, data.refresh_token);
+    return true;
+  })().finally(() => {
+    refreshInFlight = null;
   });
-  if (!response.ok) return false;
-  const data = await response.json();
-  storeTokens(data.access_token, data.refresh_token);
-  return true;
+  return refreshInFlight;
+}
+
+/** True if the JWT's `exp` is within `skewSeconds` of now (or unreadable). */
+function tokenExpiresSoon(token: string, skewSeconds = 30): boolean {
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return typeof payload.exp !== "number" || payload.exp * 1000 - Date.now() < skewSeconds * 1000;
+  } catch {
+    return true;
+  }
+}
+
+/** Refreshes proactively before the access token expires, so requests (and
+ * the WS handshake, which can't retry on 401) don't go out with a dead token. */
+async function ensureFreshToken(): Promise<void> {
+  const token = getAccessToken();
+  if (token && tokenExpiresSoon(token)) await tryRefresh();
 }
 
 /** Every authenticated call goes through this: attaches the Bearer token,
@@ -557,6 +584,7 @@ async function authorizedFetch(path: string, init: RequestInit = {}): Promise<Re
       },
     });
 
+  await ensureFreshToken();
   let response = await doFetch();
   if (response.status === 401) {
     const refreshed = await tryRefresh();
@@ -745,7 +773,11 @@ export const api = {
     mode: ExplainerMode = "single"
   ): Promise<Narrative | null> => {
     try {
-      return await authorizedJson<Narrative>(`/narratives/${alertId}${qs({ audience, mode })}`);
+      // missing_ok: "not generated yet" comes back as 200 null instead of a
+      // 404 that the browser would log as a failed request.
+      return await authorizedJson<Narrative | null>(
+        `/narratives/${alertId}${qs({ audience, mode, missing_ok: true })}`
+      );
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) return null;
       throw err;
@@ -988,13 +1020,17 @@ export const api = {
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let retryDelayMs = 1000;
 
-    const connect = () => {
+    const connect = async () => {
+      onStatusChange?.("connecting");
+      // The server rejects an expired token by closing before accept, which
+      // browsers report as a 403 handshake failure — refresh first.
+      await ensureFreshToken().catch(() => {});
+      if (closedByCaller) return;
       const token = getAccessToken();
       if (!token) {
         onStatusChange?.("disconnected");
         return;
       }
-      onStatusChange?.("connecting");
       const wsUrl = apiBaseUrl.replace(/^http/, "ws");
       socket = new WebSocket(`${wsUrl}/stream?token=${encodeURIComponent(token)}`);
 
