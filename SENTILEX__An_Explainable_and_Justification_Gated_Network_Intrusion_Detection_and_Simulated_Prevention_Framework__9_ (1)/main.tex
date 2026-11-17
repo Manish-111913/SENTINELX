@@ -1,0 +1,409 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{algorithm}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{balance}
+\usepackage{siunitx}
+\usepackage{microtype}
+\usepackage{cuted}
+
+\graphicspath{{figures/}}
+
+\title{SENTILEX: An Explainable and Justification-Gated Network Intrusion Detection and Simulated Prevention Framework}
+\author{
+
+\IEEEauthorblockN{
+\makebox[0.30\textwidth][c]{\textbf{Mr. Para Upendar}}
+\hspace{0.035\textwidth}
+\makebox[0.30\textwidth][c]{\textbf{Gangadi Pranav Reddy}}
+\hspace{0.035\textwidth}
+\makebox[0.30\textwidth][c]{\textbf{Janaswamy Jayansh Adithya}}
+}
+
+\IEEEauthorblockA{
+\makebox[0.30\textwidth][c]{
+\begin{tabular}{c}
+\textit{Department of Computer Science}\\ \textit{and Engineering}\\
+\textit{Keshav Memorial Institute of Technology}\\
+Hyderabad, India\\
+csehod4@kmit.in
+\end{tabular}
+}
+\hspace{0.035\textwidth}
+\makebox[0.30\textwidth][c]{
+\begin{tabular}{c}
+\textit{Department of Computer Science}\\ \textit{and Engineering}\\
+\textit{Keshav Memorial Institute of Technology}\\
+Hyderabad, India\\
+pranavgangadicse2006@gmail.com
+\end{tabular}
+}
+\hspace{0.035\textwidth}
+\makebox[0.30\textwidth][c]{
+\begin{tabular}{c}
+\textit{Department of Computer Science}\\ \textit{and Engineering}\\
+\textit{Keshav Memorial Institute of Technology}\\
+Hyderabad, India\\
+jayansh.adithya@gmail.com
+\end{tabular}
+}
+}
+\vspace{1.0em}
+
+\IEEEauthorblockN{
+\makebox[0.30\textwidth][c]{\textbf{Gangaraju Srikar}}
+\hspace{0.035\textwidth}
+\makebox[0.30\textwidth][c]{\textbf{Kota Srirama Manish}}
+\hspace{0.035\textwidth}
+\makebox[0.30\textwidth][c]{}
+}
+
+\IEEEauthorblockA{
+\makebox[0.30\textwidth][c]{
+\begin{tabular}{c}
+\textit{Department of Computer Science}\\ \textit{and Engineering}\\
+\textit{Keshav Memorial Institute of Technology}\\
+Hyderabad, India\\
+gangarajusrikar@gmail.com
+\end{tabular}
+}
+\hspace{0.035\textwidth}
+\makebox[0.30\textwidth][c]{
+\begin{tabular}{c}
+\textit{Department of Computer Science}\\ \textit{and Engineering}\\
+\textit{Keshav Memorial Institute of Technology}\\
+Hyderabad, India\\
+manishcse2006@gmail.com
+\end{tabular}
+}
+\hspace{0.035\textwidth}
+\makebox[0.30\textwidth][c]{}
+}
+
+}
+\renewcommand{\IEEEkeywordsname}{Keywords}
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+An intrusion detector may classify a network flow correctly and still leave an analyst with an important unanswered question: what evidence supports the alert, and is the explanation consistent with that evidence? This becomes more important when the same alert is used to trigger a response. SENTILEX was developed around this gap. It combines network-flow classification, SHAP/LIME-based feature evidence, threat-context correlation, an Explainable Prevention Engine (XPE), structured action justification, local LLM narration, and an Explanation Faithfulness Metric (EFM) in one processing path. The experimental study uses a CICIDS2017 RAW\_INSCOPE subset with 1,547,819 retained flows, 77 features, and seven classes. With a stratified 60/20/20 split, XGBoost reached 99.9622\% accuracy and 99.5989\% macro F1 on the held-out test set; the evaluated Keras MLP reached 99.4809\% accuracy and 97.4518\% macro F1. Perturbing the selected top SHAP features changed the predicted class for every alert in the sampled perturbation set. For 53 alerts processed through the narration stage, the mean EFM was 0.6783, with clear differences between attack classes even though no hallucinations were recorded in that run. The XPE experiment also recorded a valid justification before each of the 53 evaluated response actions. Additional experiments examine explanation manipulation, single- versus multi-agent narration, computational EFM ablation, and stage-wise latency. Together, these experiments study not only whether an attack can be detected, but also how the evidence behind that decision is carried into an explanation and a response.
+\end{abstract}
+
+\begin{IEEEkeywords}
+intrusion detection, explainable artificial intelligence, network security, SHAP, LIME, explanation faithfulness, large language models, automated response, CICIDS2017
+\end{IEEEkeywords}
+
+\section{Introduction}
+Machine-learning models have become useful components of network intrusion detection because they can learn patterns from large collections of flow records and distinguish benign traffic from several forms of malicious activity. In practice, however, a predicted label is only one part of the decision an analyst has to make. When a model reports an attack, the analyst also needs to know which properties of the flow influenced that prediction and whether the explanation presented by the system actually reflects those properties.
+
+The problem becomes more difficult when detection is followed by an automated or semi-automated response. A high classifier confidence does not by itself explain why a particular response should be taken. Similarly, a fluent natural-language description is not necessarily a faithful description of the model evidence. For this reason, SENTILEX was designed so that detection, explanation, justification, and response are connected but remain individually inspectable.
+
+The processing path starts with a network-flow classifier. SHAP and LIME are used to obtain local evidence for individual predictions. That evidence is combined with security context and passed to the Explainable Prevention Engine (XPE), which constructs the response decision together with its justification. A local LLM then turns the structured information into a readable security narrative. The narrative is not accepted only because it is well formed; SENTILEX evaluates it using the Explanation Faithfulness Metric (EFM), which measures its agreement with the evidence used by the system.
+
+The work reported here focuses on four questions. First, can the detection layer provide reliable class predictions on the selected CICIDS2017 traffic? Second, do the features highlighted by the explanation stage have a measurable effect on the corresponding prediction? Third, does the generated narrative remain aligned with the evidence supplied to it? Finally, can the response path preserve an explicit justification before an action is recorded?
+
+The main contributions are as follows:
+\begin{itemize}
+    \item SENTILEX connects intrusion detection, local explanation, threat-context correlation, response reasoning, and explanation verification in a single traceable workflow.
+    \item EFM is used as a separate check on generated security narratives so that narrative quality is not reduced to fluency or hallucination detection alone.
+    \item The framework is evaluated using 1,547,819 retained CICIDS2017 flows and a set of downstream experiments covering perturbation, EFM behavior, justification gating, adversarial explanation manipulation, agent configuration, and latency.
+    \item The publication run preserves the trained artifacts, experiment database, environment information, tables, and figures used to report the results.
+\end{itemize}
+
+\section{Related Work}
+\subsection{Network Intrusion Detection}
+Public intrusion-detection datasets make it possible to compare learning methods under repeatable conditions. CICIDS2017 contains benign and malicious traffic represented through labeled network flows and is widely used for IDS evaluation \cite{sharafaldin2018}. UNSW-NB15 is another commonly used benchmark that combines normal traffic with several attack categories \cite{moustafa2015}. In this study, CICIDS2017 is used to establish the detection layer and to generate the held-out flows used by the later SENTILEX stages.
+
+\subsection{Local Explanation of Predictions}
+SHAP assigns feature-level contributions to a prediction using a Shapley-value-based formulation \cite{lundberg2017}. LIME approaches the same local-explanation problem by fitting an interpretable model around the instance being explained \cite{ribeiro2016}. Both are useful when an analyst needs to inspect why a particular sample received its label. SENTILEX uses this type of local evidence as input to later stages rather than treating the attribution itself as the final explanation shown to the analyst.
+
+\subsection{Security Context and Response Reasoning}
+A model attribution explains the classifier's behavior, but it does not by itself provide the wider security context of an alert. Structured knowledge sources such as MITRE ATT\&CK organize adversary behavior into tactics and techniques that can support security analysis \cite{mitreattack}. SENTILEX therefore keeps a correlation stage between local model evidence and response reasoning. The XPE then uses the available evidence and context to form a response decision together with a structured justification.
+
+\subsection{Detection Models}
+XGBoost is a gradient-boosted tree system designed for scalable learning on structured data \cite{chen2016}. It is well suited to the tabular flow features used in this work. A Keras multilayer perceptron (MLP) is trained on the same experimental split as a second detector. The purpose of this comparison is to establish the behavior of the detection layer before studying the explanation and response stages.
+
+\section{SENTILEX Framework}
+\subsection{Processing Flow}
+SENTILEX keeps the intermediate evidence produced during an alert instead of moving directly from a predicted class to a response. The implemented processing sequence is
+\begin{equation}
+\begin{aligned}
+\text{Flow} &\rightarrow \text{Detection} \rightarrow \text{Explanation}
+\rightarrow \text{Correlation}\\
+&\rightarrow \text{XPE} \rightarrow \text{Justification}
+\rightarrow \text{Narration}\\
+&\rightarrow \text{EFM} \rightarrow \text{Response}.
+\end{aligned}
+\label{eq:pipeline}
+\end{equation}
+This ordering is important because each stage adds information that can be inspected later. The classifier supplies the predicted class, the explanation stage identifies influential features, correlation adds security context, and XPE records why a response is appropriate. The narration and EFM stages then deal with how that evidence is communicated and checked.
+
+\subsection{Detection Layer}
+Each flow is represented by the feature vector prepared by the CICIDS2017 preprocessing pipeline. The classifier returns one of seven retained classes:
+\begin{equation}
+\begin{gathered}
+y \in \{\text{BENIGN},\text{DoS-GoldenEye},\text{DoS-Hulk},\\
+\text{DoS-slowloris},\text{FTP-Patator},\text{PortScan},
+\text{SSH-Patator}\}.
+\end{gathered}
+\label{eq:classes}
+\end{equation}
+XGBoost is used as the primary detector in the downstream SENTILEX experiments. The MLP is trained and evaluated on the same split for comparison.
+
+\subsection{Explanation Layer}
+For an input $x$ and predicted class $\hat{y}$, the explanation stage obtains local feature contributions. A SHAP contribution for feature $i$ is denoted by
+\begin{equation}
+\phi_i(x,\hat{y}).
+\label{eq:shap}
+\end{equation}
+The ranked contributions provide a compact description of the features that most influenced the prediction. LIME is also available in the project for local surrogate explanations. SENTILEX retains the attributed features as structured evidence so that later stages can refer back to them rather than relying on free-form text alone.
+
+\subsection{Threat Correlation}
+The correlation stage places the model evidence in a security context. Alert characteristics, attribution information, and available threat knowledge are assembled into a structured representation before response reasoning. This stage is useful because a feature that is important to a classifier still needs to be interpreted in relation to the type of network activity being investigated.
+
+\subsection{Explainable Prevention Engine}
+XPE receives the detection result together with the evidence and correlated context. Its role is to construct the response decision and the justification that supports it. In the evaluated workflow, the response path follows the invariant
+\begin{equation}
+A =
+\begin{cases}
+\text{proceed}, & J(x)=1,\\
+\text{hold}, & J(x)=0,
+\end{cases}
+\label{eq:xpe}
+\end{equation}
+where $J(x)$ denotes the presence of a valid justification for the current alert. The action recorded by the experimental system is therefore tied to a justification object rather than only to the classifier confidence.
+
+\subsection{LLM-Based Security Narration}
+The structured alert information is converted into a readable security narrative using a local Llama 3.1 8B model served through Ollama. The LLM does not replace the detector or determine the original class. Its task is narrower: it expresses the evidence and response reasoning in natural language. Keeping the LLM after the structured reasoning stages also makes it possible to compare its output with the evidence that was available when the narrative was generated.
+
+\subsection{Explanation Faithfulness Metric}
+A readable explanation is useful only when it remains connected to the evidence behind the alert. SENTILEX therefore evaluates the generated narrative with EFM. Let $A$ represent attribution--narrative alignment, $P$ represent perturbation consistency, and $H$ represent the hallucination term. The implementation used in the publication run is
+\begin{equation}
+EFM=\alpha A+(1-\alpha)P-\lambda H,
+\label{eq:efm}
+\end{equation}
+with $\alpha=0.5$ and $\lambda=0.5$. The perturbation calculation uses the top $k=10$ attributed features.
+
+The three terms capture different failure modes. $A$ checks whether the narrative discusses evidence that agrees with the attributed features. $P$ asks whether the selected evidence is consequential to the prediction when perturbed. $H$ penalizes unsupported content. This separation matters because a narrative can avoid hallucinating new facts and still give weak attention to the evidence that drove the model.
+
+\section{Experimental Methodology}
+\subsection{Dataset Preparation}
+The publication experiment uses the real CICIDS2017 RAW\_INSCOPE data prepared by the project pipeline. The source set contained 1,553,058 rows. During cleaning, 5,239 rows belonging to the out-of-scope \textit{DoS Slowhttptest} and \textit{Heartbleed} labels were excluded. This left 1,547,819 flows for the seven-class experiment. The cleaning stage did not remove any additional rows for missing or infinite values.
+
+Each retained record contains 77 input features. A stratified split with random seed 42 assigns 60\% of the data to training, 20\% to validation, and 20\% to testing. The held-out test partition contains 309,564 flows. Figure~\ref{fig:classdist} shows the class distribution used for training.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{dataset_class_distribution.pdf}
+\caption{Class distribution in the retained CICIDS2017 training data.}
+\label{fig:classdist}
+\end{figure}
+
+\subsection{Training and Runtime Environment}
+The two detection models were trained through the project's training pipeline and the resulting model artifacts were preserved for the publication run. The software environment used Python 3.11.9, XGBoost 2.1.3, TensorFlow 2.18.1, Keras 2.18.0, scikit-learn 1.5.2, SHAP 0.46.0, LIME 0.2.0.1, ChromaDB 0.5.23, and sentence-transformers 3.3.1.
+
+The experiments ran on Windows 11 Home with an AMD Ryzen 7 5825U processor and approximately 15.35 GB of RAM. LLM narration used the local Ollama runtime with Llama 3.1 8B in Q4\_K\_M quantization. The LLM measurements reported in this paper were obtained on CPU.
+
+\subsection{Downstream Evaluation}
+A dedicated SQLite database was used for the publication run so that experimental records remained separate from earlier development activity. The main replay pool contained 56 held-out rows selected across the retained classes. The downstream run produced 53 narrated alerts used for the EFM and justification analyses, including the real LLM pilot records.
+
+The experiments were organized around separate questions rather than a single aggregate score. Detection performance was measured on the full held-out test partition. Explanation sensitivity was tested by perturbing highly ranked SHAP features. EFM was then measured across the narrated alerts. XPE records were checked for the justification-before-action invariant. Additional runs examined explanation manipulation, single- versus multi-agent narration, computational EFM ablation, and the time spent in each processing stage.
+
+\section{Detection Results}
+Table~\ref{tab:detection} reports the held-out detection results. XGBoost reached an accuracy of 99.9622\% and a macro F1 of 99.5989\%. The MLP reached 99.4809\% accuracy and 97.4518\% macro F1. The difference in macro F1 is more noticeable than the difference in accuracy, which is useful in this dataset because the class frequencies are not uniform.
+
+\begin{table}[t]
+\centering
+\caption{Detection performance on the held-out test set.}
+\label{tab:detection}
+\small
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Model & Acc. & Macro F1 & Wtd. F1 & Macro AUC & Wtd. AUC\\
+\midrule
+XGBoost & 99.9622\% & 99.5989\% & 99.9622\% & 0.999993 & 0.999993\\
+MLP & 99.4809\% & 97.4518\% & 99.4802\% & 0.999674 & 0.999790\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+
+The XGBoost class-level F1 scores were 0.999807 for BENIGN, 0.998542 for DoS-GoldenEye, 0.998597 for DoS-Hulk, 0.997680 for DoS-slowloris, 0.998735 for FTP-Patator, 0.983226 for PortScan, and 0.995334 for SSH-Patator. PortScan produced the lowest class-level F1 in this run, while the remaining classes were above 0.995.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.94\columnwidth]{confusion_matrix_xgboost.pdf}
+\caption{XGBoost confusion matrix for the held-out CICIDS2017 test partition.}
+\label{fig:xgbcm}
+\end{figure}
+
+\section{Explanation and EFM Results}
+\subsection{Perturbation of Attributed Features}
+The perturbation experiment tests a direct question about the explanation: if the features ranked as important are changed, does the classifier decision change as well? The selected top SHAP features were perturbed for sampled held-out alerts. A class flip was observed for every evaluated alert in each sampled attack class.
+
+The sample contained nine DoS-GoldenEye, nine DoS-Hulk, ten DoS-slowloris, eight FTP-Patator, nine PortScan, and eight SSH-Patator alerts. The average confidence changes were 0.004080, 0.000021, 0.008890, 0.009340, 0.003376, and -0.001745, respectively. The class-flip result is therefore evidence about this sampled perturbation set; it is not used as a claim that SHAP itself has ``100\% accuracy.''
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{perturbation_by_class.pdf}
+\caption{Observed class-flip rate after perturbing the selected SHAP features.}
+\label{fig:perturbation}
+\end{figure}
+
+\subsection{EFM Across Narrated Alerts}
+The 53 narrated alerts had a mean EFM of 0.6783 and a median of 0.7000. The standard deviation was 0.2851, with observed values ranging from 0.1500 to 1.0000. Using the experiment's flagging rule, 18.9\% of the narratives were flagged for closer inspection.
+
+\begin{table}[t]
+\centering
+\caption{EFM results by predicted attack class.}
+\label{tab:efm}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Class & $n$ & Mean & Median & Flagged\\
+\midrule
+GoldenEye & 9 & 0.6944 & 0.65 & 0\%\\
+Hulk & 9 & 0.7500 & 0.75 & 0\%\\
+slowloris & 10 & 0.6750 & 0.70 & 20.0\%\\
+FTP-Patator & 8 & 0.3750 & 0.20 & 75.0\%\\
+PortScan & 9 & 0.6833 & 0.70 & 22.2\%\\
+SSH-Patator & 8 & 0.8813 & 1.00 & 0\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The class-wise values are more informative than the overall mean alone. SSH-Patator had the highest mean EFM at 0.8813. FTP-Patator had the lowest at 0.3750, and six of its eight narratives were flagged. DoS-slowloris and PortScan also contained flagged cases. These differences show that the narration stage did not behave uniformly across alert types.
+
+No hallucinations were recorded in the 53 narratives under the experiment's hallucination check. At the same time, EFM was not uniformly high. FTP-Patator is the clearest example: its hallucination result was zero, but its mean EFM was substantially lower than the other classes. This is the behavior EFM was intended to capture---a narrative can avoid unsupported statements while still having weak alignment with the evidence.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{efm_by_class.pdf}
+\caption{Mean EFM by predicted class for the narrated alerts.}
+\label{fig:efmclass}
+\end{figure}
+
+
+\subsection{Computational EFM Ablation}
+A separate computational check used ten prepared stimuli: five faithful cases and five cases with deliberately planted low-faithfulness behavior. Attribution--narrative alignment alone produced an ROC-AUC of 0.9000, while perturbation consistency alone produced 0.7000. Combining the components in the full EFM increased the ROC-AUC to 0.9200 for this test. The result gives a first indication that the two components carry complementary information in the evaluated stimuli.
+
+\section{Justification-Gated Response}
+The response experiment examined whether an action could be recorded without first having the justification required by XPE. There were 53 evaluated actions, and each one had a valid justification before the action record was created. The observed justification rate was therefore 53/53, or 1.0000.
+
+This experiment checks the ordering rule implemented in SENTILEX. It is different from measuring the detection accuracy or the quality of the narrative. The detector decides what type of traffic was observed; XPE determines the response context; and the justification record preserves the evidence used before the response proceeds. Keeping these records separate makes it possible to audit how an alert moved from prediction to action.
+
+\section{Adversarial Explanation Experiment}
+The adversarial experiment was designed to see whether explanation manipulation would be reflected in the faithfulness score and whether the implemented defense would change the observed attack outcome. The pilot consisted of four aggregated attack runs over two alerts, covering the configured explanation-attack cases.
+
+Across these runs, the attack success rate was 1.0 when the defense was disabled and 0.0 when it was enabled. The mean reduction in EFM under attack was 0.5250. For the clean and attacked cases in this pilot, EFM produced an ROC-AUC of 1.0.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{adversarial_defense_comparison.pdf}
+\caption{Attack outcomes observed with the explanation defense disabled and enabled.}
+\label{fig:advdefense}
+\end{figure}
+
+
+Because this run contains only two source alerts, these numbers are best read as the behavior of the implemented pilot rather than as a general attack-defense rate. Their value in the present paper is that the manipulated explanations produced a measurable change in the same faithfulness mechanism used for ordinary alerts.
+
+\section{Single-Agent and Multi-Agent Narration}
+Five real alerts were processed in paired single-agent and three-agent configurations. The single-agent runs produced a mean EFM of 0.68. The multi-agent runs produced 0.32, giving a mean difference of -0.36. Neither configuration produced a recorded hallucination in these five cases.
+
+The additional agents also increased processing time. Mean latency rose from 110.81 s in the single-agent configuration to 304.13 s in the three-agent configuration, an increase of approximately 193.32 s. The single-agent path used one LLM call per alert, whereas the multi-agent path used three.
+
+\begin{table}[t]
+\centering
+\caption{Paired narration results for five real alerts.}
+\label{tab:multi}
+\begin{tabular}{lcc}
+\toprule
+Metric & Single agent & Three agents\\
+\midrule
+Mean EFM & 0.68 & 0.32\\
+Hallucination rate & 0.0 & 0.0\\
+Mean latency (s) & 110.81 & 304.13\\
+LLM calls/alert & 1 & 3\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{single_vs_multiagent.pdf}
+\caption{EFM observed for the single-agent and three-agent configurations.}
+\label{fig:multiagent}
+\end{figure}
+
+
+The result was not the improvement that might be expected simply from adding more agents. In these five paired cases, the extra LLM calls made the pipeline slower and the mean EFM was lower. For SENTILEX, this is useful because it argues for measuring the quality of an agent configuration rather than assuming that a larger agent chain is automatically more faithful.
+
+\section{Latency Analysis}
+Latency was recorded separately for the main processing stages. Detection averaged 20.890 ms, explanation 29.924 ms, correlation 3.227 ms, and risk/XPE processing 12.299 ms. Narration together with EFM averaged 50,305.598 ms, or about 50.3 s.
+
+\begin{table}[t]
+\centering
+\caption{Measured latency of the SENTILEX stages.}
+\label{tab:latency}
+\small
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrrrr}
+\toprule
+Stage & Mean (ms) & P50 & P95 & Max\\
+\midrule
+Detection & 20.890 & 2.073 & 3.052 & 1164.420\\
+Explanation & 29.924 & 29.974 & 37.467 & 43.015\\
+Correlation & 3.227 & 3.116 & 4.594 & 5.005\\
+Risk/XPE & 12.299 & 12.077 & 15.279 & 19.951\\
+Narration/EFM & 50305.598 & 50181.834 & 64714.983 & 68124.517\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{pipeline_latency.pdf}
+\caption{Measured latency by processing stage.}
+\label{fig:latency}
+\end{figure}
+
+The timing profile makes the computational split in the system clear. Detection and the structured reasoning stages are measured in milliseconds, while local LLM inference accounts for most of the end-to-end time in the current CPU setup. This result is useful for deployment planning because the expensive part of the pipeline is identifiable rather than being distributed across all stages.
+
+\section{Discussion}
+The experiments show that classifier performance alone does not describe the full SENTILEX pipeline. XGBoost performed strongly on the selected CICIDS2017 split, while downstream tests showed that detection evidence and explanation faithfulness are separate properties. EFM varied across attack classes even though no hallucinations were recorded in the evaluated narratives; FTP-Patator, for example, had a mean EFM of 0.3750.
+
+The perturbation experiment linked the ranked SHAP evidence to classifier behavior for the sampled alerts, where changing the selected top features caused a class flip in every case. The response experiment separately verified that each evaluated action had a justification before its action record. These results support the intended audit trail from prediction to explanation and response without implying real-world firewall effectiveness.
+
+The paired agent experiment produced a lower mean EFM and substantially higher latency for the three-agent configuration than for the single-agent configuration. This preliminary result shows why agent count should be evaluated empirically rather than treated as a proxy for explanation quality. The latency measurements also identify local CPU LLM narration as the dominant runtime cost.
+
+The present study is limited to the reported CICIDS2017 evaluation and preliminary downstream samples. Larger adversarial and multi-agent studies, additional datasets, human validation of EFM, accelerated LLM inference, and real network enforcement remain future work. An exploratory reinforcement-learning extension was also evaluated separately with a stylized synthetic state generator and is therefore not used as a core result here.
+
+\section{Conclusion}
+SENTILEX preserves a reasoning trail from network-flow prediction to explanation and response. The CICIDS2017 study used 1,547,819 retained flows and a held-out test set of 309,564 records; XGBoost achieved 99.9622\% accuracy and 99.5989\% macro F1. In the downstream evaluation, perturbing selected SHAP features changed the predicted class for every sampled alert, mean EFM across 53 narrated alerts was 0.6783, and all 53 evaluated response actions contained the required justification before the action record.
+
+The study therefore demonstrates an implemented pipeline in which detection evidence is carried into security context, response justification, and narrative generation, with EFM providing an additional check on explanation faithfulness. The preliminary adversarial, agent-configuration, ablation, and latency experiments identify directions for broader validation rather than serving as generalized deployment claims.
+
+\section*{Acknowledgment}
+The author thanks the faculty and project mentors who supported the development and experimental evaluation of SENTILEX.
+
+\begin{thebibliography}{00}
+\bibitem{sharafaldin2018} I. Sharafaldin, A. H. Lashkari, and A. A. Ghorbani, ``Toward Generating a New Intrusion Detection Dataset and Intrusion Traffic Characterization,'' in \textit{Proc. 4th Int. Conf. Information Systems Security and Privacy (ICISSP)}, 2018, pp. 108--116.
+\bibitem{chen2016} T. Chen and C. Guestrin, ``XGBoost: A Scalable Tree Boosting System,'' in \textit{Proc. 22nd ACM SIGKDD Int. Conf. Knowledge Discovery and Data Mining}, 2016, pp. 785--794.
+\bibitem{lundberg2017} S. M. Lundberg and S.-I. Lee, ``A Unified Approach to Interpreting Model Predictions,'' in \textit{Advances in Neural Information Processing Systems}, vol. 30, 2017.
+\bibitem{ribeiro2016} M. T. Ribeiro, S. Singh, and C. Guestrin, ``Why Should I Trust You?: Explaining the Predictions of Any Classifier,'' in \textit{Proc. 22nd ACM SIGKDD Int. Conf. Knowledge Discovery and Data Mining}, 2016, pp. 1135--1144.
+\bibitem{moustafa2015} N. Moustafa and J. Slay, ``UNSW-NB15: A Comprehensive Data Set for Network Intrusion Detection Systems,'' in \textit{Proc. Military Communications and Information Systems Conference (MilCIS)}, 2015, pp. 1--6.
+\bibitem{mitreattack} MITRE, ``MITRE ATT\&CK,'' MITRE Corporation.
+\end{thebibliography}
+
+\balance
+\end{document}
