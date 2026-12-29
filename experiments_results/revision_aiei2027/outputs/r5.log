@@ -1,0 +1,4 @@
+original, full test: {'n': 309564, 'accuracy': 0.9996220490754739, 'macro_f1': 0.9959886812342358, 'weighted_f1': 0.9996218820768037}
+original, unseen test rows: {'n': 303772, 'accuracy': 0.9996510540800337, 'macro_f1': 0.9960137196628451, 'weighted_f1': 0.9996508673742465, 'excluded_rows': 5792}
+dedup split: {'n': 304770, 'accuracy': 0.9997243823210946, 'macro_f1': 0.9951190293586656, 'weighted_f1': 0.9997241758399668, 'n_train': 914308, 'n_val': 304770, 'test_rows_seen_in_train': 0, 'train_seconds': 143.3}
+dedup per-class F1: {'BENIGN': 0.9999, 'DoS-GoldenEye': 0.9981, 'DoS-Hulk': 0.9991, 'DoS-slowloris': 0.9963, 'FTP-Patator': 0.9983, 'PortScan': 0.9781, 'SSH-Patator': 0.9961}

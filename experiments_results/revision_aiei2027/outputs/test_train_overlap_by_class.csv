@@ -1,0 +1,8 @@
+y,test_rows_seen_in_train,test_rows
+BENIGN,5784,269640
+DoS-GoldenEye,0,2057
+DoS-Hulk,8,34569
+DoS-slowloris,0,1077
+FTP-Patator,0,1186
+PortScan,0,391
+SSH-Patator,0,644

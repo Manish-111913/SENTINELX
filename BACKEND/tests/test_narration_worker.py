@@ -380,3 +380,77 @@ def test_gt5_autonomous_action_with_low_efm_stays_pending_never_auto_applies():
         assert approval.decision is None  # never auto-approved
     finally:
         db.close()
+
+
+def test_irreversible_autonomous_action_is_never_auto_applied_even_with_faithful_efm():
+    """BR-4 regression: an irreversible action (TERMINATE_SESSION) under an
+    AUTONOMOUS policy is held to approval at create-time. A faithful,
+    non-flagged EFM must NOT release it to "applied" — reconcile_after_
+    narration may only release actions held purely because EFM was unknown.
+    (Found by the AIEI 2027 revision gating scenarios, scenario G10.)"""
+    db = SessionLocal()
+    others = []
+    policy = None
+    try:
+        # Isolate this test from DoS-Hulk policies other tests left behind,
+        # so select_policy deterministically picks the one under test.
+        others = (
+            db.query(Policy)
+            .filter(Policy.match_class == "DoS-Hulk", Policy.enabled.is_(True))
+            .all()
+        )
+        for p in others:
+            p.enabled = False
+        policy = Policy(
+            name="test-dos-hulk-autonomous-irreversible",
+            match_class="DoS-Hulk",
+            min_risk=0.0,
+            action_type="terminate_session",
+            autonomy="autonomous",
+            reversible=True,  # TERMINATE_SESSION is irreversible by action type regardless
+            enabled=True,
+        )
+        db.add(policy)
+        db.commit()
+
+        flow_row = _dos_hulk_row(distinguisher="10.223.6.6")
+        prediction = detection.predict(flow_row, model="xgboost")
+        attribution = explain.attribute_shap(
+            flow_row, prediction["predicted_class"], prediction["model_version_id"]
+        )
+        claimed = [f["feature"] for f in attribution["top_features"]]
+        response = json.dumps(
+            {
+                "narrative": f"{prediction['predicted_class']} detected due to {', '.join(claimed)}.",
+                "claimed_features": claimed,
+                "claimed_techniques": ["T1498"],
+            }
+        )
+        alert = ingestion.process_flow(
+            db, flow_row, model="xgboost", llm_client=_FakeLLMClient(response)
+        )
+        assert alert is not None
+
+        action = (
+            db.query(Action)
+            .filter(Action.alert_id == alert.id)
+            .order_by(Action.created_at.desc())
+            .first()
+        )
+        assert action is not None
+        assert action.action_type == "TERMINATE_SESSION"
+        assert action.justification_json["rollback"]["reversible"] is False
+        assert action.justification_json["faithfulness"]["flagged"] is False
+        assert action.status == "pending"
+        assert action.justification_json["human"]["required"] is True
+
+        approval = db.query(Approval).filter(Approval.action_id == action.id).first()
+        assert approval is not None
+        assert approval.decision is None
+    finally:
+        for p in others:
+            p.enabled = True
+        if policy is not None:
+            policy.enabled = False
+        db.commit()
+        db.close()

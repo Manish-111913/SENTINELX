@@ -1,0 +1,45 @@
+                    n  flip_top10_zero  flip_top10_bgmean  flip_rand10_nonzero  flip_rand10_any  flip_rand10_outside_top10  flip_rand10_nonzero_bgmean  flip_cited_zero  flip_rand_same_size  mean_n_cited  drop_p_original_class  paper_reported_conf_change
+predicted_class                                                                                                                                                                                                                                              
+DoS-GoldenEye     9.0              1.0                1.0               0.5100           0.2661                     0.0850                      0.4539           1.0000               0.0900        3.8889                 0.9995                      0.0041
+DoS-Hulk          9.0              1.0                1.0               0.2356           0.1239                     0.0194                      0.2144           1.0000               0.0472        5.0000                 1.0000                      0.0000
+DoS-slowloris    10.0              1.0                1.0               0.5310           0.1940                     0.0710                      0.4285           0.8000               0.0650        5.5000                 0.9982                      0.0089
+FTP-Patator       8.0              1.0                1.0               0.3912           0.1550                     0.0081                      0.3881           0.2500               0.0519        5.0000                 0.9993                      0.0093
+PortScan          9.0              1.0                1.0               0.5933           0.1883                     0.0161                      0.5867           0.7778               0.1311        5.8889                 0.9992                      0.0034
+SSH-Patator       8.0              1.0                1.0               0.4538           0.1975                     0.0269                      0.3619           1.0000               0.0962        7.6250                 0.9981                     -0.0017
+All (n=53)       53.0              1.0                1.0               0.4551           0.1880                     0.0392                      0.4072           0.8113               0.0802        5.4528                 0.9990                      0.0041
+{
+ "n_alerts": 53,
+ "random_draws_per_alert": 200,
+ "k": 10,
+ "replacement": {
+  "remove": "raw value set to 0.0 (explain.perturb mode='remove', used by E2 and EFM's P)",
+  "bgmean": "raw value set to the mean of the 200-row training background sample"
+ },
+ "class_after_top10_zero": {
+  "BENIGN": 53
+ },
+ "overall": {
+  "n": 53.0,
+  "flip_top10_zero": 1.0,
+  "flip_top10_bgmean": 1.0,
+  "flip_rand10_nonzero": 0.45509433962264145,
+  "flip_rand10_any": 0.1880188679245283,
+  "flip_rand10_outside_top10": 0.03915094339622641,
+  "flip_rand10_nonzero_bgmean": 0.4071698113207548,
+  "flip_cited_zero": 0.8113207547169812,
+  "flip_rand_same_size": 0.08018867924528301,
+  "mean_n_cited": 5.452830188679245,
+  "drop_p_original_class": 0.999034214694545,
+  "paper_reported_conf_change": 0.004093560407746513
+ },
+ "cited_flip_equals_efm_P": true,
+ "reproduces_paper_E2_conf_change_by_class": {
+  "DoS-GoldenEye": 0.00408,
+  "DoS-Hulk": 2.1e-05,
+  "DoS-slowloris": 0.00889,
+  "FTP-Patator": 0.00934,
+  "PortScan": 0.003376,
+  "SSH-Patator": -0.001745,
+  "All (n=53)": 0.004094
+ }
+}

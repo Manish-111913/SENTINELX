@@ -1,0 +1,8 @@
+Protocol,Flow Duration,Total Fwd Packets,Total Backward Packets,Fwd Packets Length Total,Init Fwd Win Bytes,Flow IAT Mean,label
+17,188,2,2,88,-1,62.666668,BENIGN
+6,106250109,2,0,0,410,106000000.0,DoS-GoldenEye
+6,85205114,5,8,340,0,7100426.0,DoS-Hulk
+6,58078472,7,3,701,29200,6453163.5,DoS-slowloris
+6,240,2,1,14,229,120.0,FTP-Patator
+6,36795789,2,2,0,29200,12300000.0,PortScan
+6,11671372,22,33,2008,29200,216136.52,SSH-Patator

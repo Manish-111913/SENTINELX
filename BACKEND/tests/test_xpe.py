@@ -8,6 +8,7 @@ from app.models import (
     Alert,
     Approval,
     Attribution,
+    AuditLog,
     Flow,
     FirewallRule,
     ModelVersion,
@@ -633,3 +634,129 @@ def test_list_actions_filters_by_incident_id(client):
     assert action1_id in {item["id"] for item in body["items"]}
 
 
+
+
+# --- BR-1 at enforcement time: no complete justification, no effect --------
+
+
+def _tamper_justification(db, action, mutate) -> None:
+    justification = dict(action.justification_json)
+    mutate(justification)
+    action.justification_json = justification
+    db.commit()
+    db.refresh(action)
+
+
+def _drop_trigger_confidence(justification: dict) -> None:
+    justification["trigger"] = {k: v for k, v in justification["trigger"].items() if k != "confidence"}
+
+
+@pytest.mark.parametrize(
+    "case, mutate",
+    [
+        ("empty", lambda j: j.clear()),
+        ("evidence_removed", lambda j: j.pop("evidence")),
+        ("trigger_confidence_removed", _drop_trigger_confidence),
+    ],
+)
+def test_approve_refuses_action_without_complete_justification(case, mutate):
+    db = SessionLocal()
+    try:
+        make_policy(db, "DoS-GoldenEye", min_risk=0.6, action_type="block_ip", autonomy="approval_required")
+        alert = make_alert(db, "DoS-GoldenEye", confidence=0.95, technique_id="T1498", severity=0.8)
+        action = xpe.create_action(db, alert)
+        assert action.status == "pending"
+        assert xpe.is_valid_justification(action.justification_json)
+
+        _tamper_justification(db, action, mutate)
+        assert not xpe.is_valid_justification(action.justification_json)
+
+        with pytest.raises(xpe.InvalidJustificationError):
+            xpe.approve(db, action, decided_by="tester")
+
+        db.refresh(action)
+        assert action.status == "pending", case
+        assert db.query(FirewallRule).filter(FirewallRule.created_by_action == action.id).count() == 0
+        blocked = (
+            db.query(AuditLog)
+            .filter(AuditLog.entity_id == action.id, AuditLog.event_type == "action_blocked")
+            .count()
+        )
+        assert blocked == 1
+    finally:
+        db.close()
+
+
+def test_reconcile_never_releases_autonomous_action_with_incomplete_justification():
+    db = SessionLocal()
+    try:
+        # risk = 0.5*0.95 + 0.4*0.8 = 0.795 ("High", not ambiguous); min_risk=0.79
+        # beats the 0.1 autonomous slowloris policy another test leaves behind.
+        make_policy(db, "DoS-slowloris", min_risk=0.79, action_type="rate_limit", autonomy="autonomous")
+        alert = make_alert(db, "DoS-slowloris", confidence=0.95, technique_id="T1498", severity=0.8)
+        action = xpe.create_action(db, alert)
+        assert action.status == "pending"
+        assert action.justification_json["policy"]["autonomy"] == "autonomous"
+        assert action.justification_json["risk_band"] == "High"
+
+        _tamper_justification(db, action, lambda j: j.pop("evidence"))
+
+        # A passing (non-flagged) EFM would normally release this action.
+        xpe.reconcile_after_narration(db, action, flagged=False)
+        db.commit()
+        db.refresh(action)
+        assert action.status == "pending"
+        assert db.query(FirewallRule).filter(FirewallRule.created_by_action == action.id).count() == 0
+        assert (
+            db.query(AuditLog)
+            .filter(AuditLog.entity_id == action.id, AuditLog.event_type == "action_blocked")
+            .count()
+            == 1
+        )
+
+        with pytest.raises(xpe.InvalidJustificationError):
+            xpe.autonomous_apply(db, action)
+    finally:
+        db.close()
+
+
+def test_approve_endpoint_returns_400_for_incomplete_justification(client):
+    db = SessionLocal()
+    try:
+        make_policy(db, "SSH-Patator", min_risk=0.1, action_type="lock_account", autonomy="approval_required")
+        alert = make_alert(db, "SSH-Patator", confidence=0.85, technique_id="T1110", severity=0.7)
+        action = xpe.create_action(db, alert)
+        _tamper_justification(db, action, lambda j: j.pop("evidence"))
+        action_id = action.id
+    finally:
+        db.close()
+
+    token = _login(client, "xpe-analyst-invalid-justification@example.com", "analyst")
+    resp = client.post(f"/actions/{action_id}/approve", headers={"Authorization": f"Bearer {token}"})
+    assert resp.status_code == 400
+    assert "justification" in resp.json()["detail"]
+
+    db = SessionLocal()
+    try:
+        assert db.query(FirewallRule).filter(FirewallRule.created_by_action == action_id).count() == 0
+    finally:
+        db.close()
+
+
+def test_safe_mode_never_fails_on_pending_action_with_incomplete_justification():
+    db = SessionLocal()
+    try:
+        make_policy(db, "DoS-GoldenEye", min_risk=0.6, action_type="block_ip", autonomy="approval_required")
+        alert = make_alert(db, "DoS-GoldenEye", confidence=0.95, technique_id="T1498", severity=0.8)
+        action = xpe.create_action(db, alert)
+        assert action.status == "pending"
+        _tamper_justification(db, action, lambda j: j.clear())
+
+        xpe.set_safe_mode(db, True)  # must not raise
+        db.refresh(action)
+        assert action.status == "suggested"
+        assert action.action_type == "SUGGEST_ONLY"
+        assert db.query(FirewallRule).filter(FirewallRule.created_by_action == action.id).count() == 0
+    finally:
+        xpe.set_safe_mode(db, False)
+        db.close()

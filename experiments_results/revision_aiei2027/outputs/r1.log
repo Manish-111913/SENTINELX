@@ -1,0 +1,59 @@
+                train     val    test    total
+BENIGN         808917  269639  269640  1348196
+DoS-GoldenEye    6172    2057    2057    10286
+DoS-Hulk       103707   34570   34569   172846
+DoS-slowloris    3231    1077    1077     5385
+FTP-Patator      3559    1186    1186     5931
+PortScan         1174     391     391     1956
+SSH-Patator      1931     644     644     3219
+Total          928691  309564  309564  1547819
+{
+ "source_files": [
+  "Benign-Monday-no-metadata.parquet",
+  "Bruteforce-Tuesday-no-metadata.parquet",
+  "DoS-Wednesday-no-metadata.parquet",
+  "Portscan-Friday-no-metadata.parquet"
+ ],
+ "n_retained": 1547819,
+ "n_features": 77,
+ "n_classes": 7,
+ "classes": [
+  "BENIGN",
+  "DoS-GoldenEye",
+  "DoS-Hulk",
+  "DoS-slowloris",
+  "FTP-Patator",
+  "PortScan",
+  "SSH-Patator"
+ ],
+ "split": {
+  "train": 928691,
+  "val": 309564,
+  "test": 309564,
+  "seed": 42,
+  "stratified": true
+ },
+ "duplicate_rows_features_and_label": 23803,
+ "duplicate_feature_vectors": 23887,
+ "feature_vectors_with_conflicting_labels": 84,
+ "test_rows_with_identical_feature_vector_in_train": 5792,
+ "test_rows_with_identical_feature_vector_in_train_pct": 1.8710185938933466,
+ "note": "Within-file duplicates are zero (upstream no-metadata release); duplicates arise across day files. train.py performs no de-duplication; numbers here quantify the resulting overlap."
+}
+               test_rows_seen_in_train  test_rows
+y                                                
+BENIGN                            5784     269640
+DoS-GoldenEye                        0       2057
+DoS-Hulk                             8      34569
+DoS-slowloris                        0       1077
+FTP-Patator                          0       1186
+PortScan                             0        391
+SSH-Patator                          0        644
+         Protocol  Flow Duration  Total Fwd Packets  Total Backward Packets  Fwd Packets Length Total  Init Fwd Win Bytes  Flow IAT Mean          label
+702509         17            188                  2                       2                        88                  -1   6.266667e+01         BENIGN
+1289573         6      106250109                  2                       0                         0                 410   1.060000e+08  DoS-GoldenEye
+1041193         6       85205114                  5                       8                       340                   0   7.100426e+06       DoS-Hulk
+876117          6       58078472                  7                       3                       701               29200   6.453164e+06  DoS-slowloris
+473044          6            240                  2                       1                        14                 229   1.200000e+02    FTP-Patator
+1512479         6       36795789                  2                       2                         0               29200   1.230000e+07       PortScan
+614471          6       11671372                 22                      33                      2008               29200   2.161365e+05    SSH-Patator

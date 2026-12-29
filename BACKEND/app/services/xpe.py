@@ -114,9 +114,12 @@ def _convert_pending_actions_to_suggestions(db: Session) -> None:
     for action in pending_actions:
         action.status = "suggested"
         action.action_type = "SUGGEST_ONLY"
-        justification = dict(action.justification_json)
+        # Tolerate a missing/incomplete justification: safe mode is the
+        # emergency switch and must never fail; such an action still becomes
+        # an effect-free suggestion (and stays unenforceable, see _apply).
+        justification = dict(action.justification_json or {})
         justification["action_type"] = "SUGGEST_ONLY"
-        justification["policy"] = {**justification["policy"], "autonomy": "suggest"}
+        justification["policy"] = {**(justification.get("policy") or {}), "autonomy": "suggest"}
         justification["rollback"] = {"reversible": True, "restore_action": None, "ttl_seconds": None}
         action.justification_json = justification
         events.emit("new_pending_action", _action_event_payload(action))
@@ -268,7 +271,35 @@ def _resolve_action_type(policy: Policy | None, forced_action_type: str | None) 
     return upper if upper in ACTION_TYPES else "SUGGEST_ONLY"
 
 
+class InvalidJustificationError(ValueError):
+    """Raised when an action would reach the enforcer without a complete
+    Justification Object (BR-1). A ValueError subclass so the actions router
+    turns it into an HTTP 400 like every other refused state transition."""
+
+
+def _require_complete_justification(db: Session, action: Action) -> None:
+    """BR-1 at enforcement time: the Justification Object is built together
+    with the action record, but nothing may reach the enforcer unless that
+    object is still structurally complete when the effect is about to happen
+    (guards against a missing, truncated, or tampered justification). Logs an
+    audit event and raises; the action keeps its current (non-applied) status."""
+    if is_valid_justification(action.justification_json):
+        return
+    audit.log_event(
+        db,
+        actor_id=None,
+        event_type="action_blocked",
+        entity_type="action",
+        entity_id=action.id,
+        detail={"reason": "incomplete_justification"},
+    )
+    raise InvalidJustificationError(
+        f"Action {action.id} has no complete justification object; refusing to enforce it"
+    )
+
+
 def _apply(db: Session, action: Action) -> None:
+    _require_complete_justification(db, action)
     get_enforcer().apply(db, action)
     action.status = "applied"
     action.applied_at = datetime.now(timezone.utc)
@@ -461,6 +492,11 @@ def _find_or_create_approval(db: Session, action: Action) -> Approval:
 def approve(db: Session, action: Action, decided_by: str) -> Action:
     if action.status not in _TERMINAL_STATUSES:
         raise ValueError(f"Cannot approve action in status={action.status}")
+    try:
+        _require_complete_justification(db, action)
+    except InvalidJustificationError:
+        db.commit()  # persist the action_blocked audit event; the action itself is unchanged
+        raise
 
     approval = _find_or_create_approval(db, action)
     approval.decided_by = decided_by
@@ -531,9 +567,23 @@ def reconcile_after_narration(db: Session, action: Action, flagged: bool) -> Non
       itself ambiguous (AMBIGUOUS_RISK_BANDS is a separate, EFM-independent
       reason to require a human, per test_ambiguous_risk_band_forces_
       approval_even_if_autonomous) and EFM now confirms the narrative isn't
-      flagged.
+      flagged. Irreversible actions are never released here: BR-4 requires
+      human approval for them regardless of policy autonomy or EFM.
     Anything else (already applied/rejected/rolled_back, approval_required/
-    suggest policy, or ambiguous risk) is left alone."""
+    suggest policy, ambiguous risk, or irreversible) is left alone.
+    An action whose Justification Object is no longer complete is never
+    released or re-routed here (BR-1); it is held where it is and audited."""
+    if not is_valid_justification(action.justification_json):
+        audit.log_event(
+            db,
+            actor_id=None,
+            event_type="action_blocked",
+            entity_type="action",
+            entity_id=action.id,
+            detail={"reason": "incomplete_justification", "stage": "reconcile_after_narration"},
+        )
+        return
+
     if flagged and action.status == "suggested" and action.action_type != "SUGGEST_ONLY":
         action.status = "pending"
         justification = dict(action.justification_json)
@@ -548,6 +598,7 @@ def reconcile_after_narration(db: Session, action: Action, flagged: bool) -> Non
         and action.status == "pending"
         and action.justification_json["policy"]["autonomy"] == "autonomous"
         and action.justification_json["risk_band"] not in AMBIGUOUS_RISK_BANDS
+        and action.justification_json["rollback"]["reversible"]
     ):
         autonomous_apply(db, action)
 
@@ -561,6 +612,7 @@ def autonomous_apply(db: Session, action: Action) -> Action:
     decision, not a human one) and applies the action's effect."""
     if action.status != "pending":
         raise ValueError(f"Cannot autonomously apply action in status={action.status}")
+    _require_complete_justification(db, action)
 
     approval = _find_or_create_approval(db, action)
     decided_at = datetime.now(timezone.utc)
